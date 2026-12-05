@@ -1,0 +1,18 @@
+AI-FIT LIVE WEBSITE
+https://ai-fit-2-mod.vercel.app
+
+START AFTER LAPTOP RESTART
+Double-click D:\ai-fit\START-AI-FIT-LIVE.bat
+This starts/reuses the GPU worker, local web app, authenticated public API and fixed ngrok tunnel. No Vercel redeployment is needed for an ordinary tunnel restart.
+
+FIXED BACKEND
+https://antiques-kerosene-shallow.ngrok-free.dev
+This is a free account-assigned subdomain, not ownership of a custom .com domain.
+Ngrok Free usage limits apply. Keep the laptop awake and online; this is not always-on cloud GPU hosting.
+Public users should use the Vercel website above. Existing AI-FIT accounts and private photos remain on this laptop.
+The token is stored only in ignored instance/ngrok.yml with user-only Windows file permissions; do not publish or share it.
+
+VERIFIED 5 DECEMBER 2026
+Fixed endpoint restarted and returned the same URL. Website/API/catalog loaded afterward without redeployment. Secure session checks passed, private history requires login, and missing media is rejected.
+Actual successful account login and image generation through the public domain were not performed in this deployment check.
+Evidence: reports/ngrok-fixed-domain-check.json

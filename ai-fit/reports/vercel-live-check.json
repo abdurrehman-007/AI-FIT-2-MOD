@@ -1,0 +1,46 @@
+{
+  "public_url": "https://ai-fit-2-mod.vercel.app",
+  "checks": [
+    {
+      "path": "/",
+      "status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 665,
+      "final_url": "https://ai-fit-2-mod.vercel.app/"
+    },
+    {
+      "path": "/static/warm-editorial.css",
+      "status": 200,
+      "content_type": "text/css; charset=utf-8",
+      "bytes": 9124,
+      "final_url": "https://ai-fit-2-mod.vercel.app/static/warm-editorial.css"
+    },
+    {
+      "path": "/static/assets/warm-editorial-hero.webp",
+      "status": 200,
+      "content_type": "image/webp",
+      "bytes": 98378,
+      "final_url": "https://ai-fit-2-mod.vercel.app/static/assets/warm-editorial-hero.webp"
+    },
+    {
+      "path": "/api/bootstrap",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 500,
+      "final_url": "https://ai-fit-2-mod.vercel.app/api/bootstrap",
+      "stores": 4,
+      "gpu_configured": true,
+      "public_url": "https://ai-fit-2-mod.vercel.app"
+    },
+    {
+      "path": "/api/tryon-history",
+      "status": 401
+    }
+  ],
+  "session_round_trip": {
+    "bootstrap": 200,
+    "invalid_csrf_rejected": 403,
+    "valid_csrf_invalid_credentials_rejected": 401,
+    "secure_cookies": true
+  }
+}

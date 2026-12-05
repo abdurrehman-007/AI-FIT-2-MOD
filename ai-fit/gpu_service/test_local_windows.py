@@ -5,6 +5,20 @@ from PIL import Image
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import local_windows as service
 class LocalWindowsTests(unittest.TestCase):
+    def test_private_audit_stages_require_auth_valid_case_and_opt_in(self):
+        import tempfile
+        photo=Image.new('RGB',(10,10),'blue')
+        auth={'Authorization':'Bearer '+service.KEY,'X-AIFIT-Audit-Case':'a'*24}
+        with tempfile.TemporaryDirectory() as folder,patch.object(service,'ROOT',Path(folder)):
+            for headers,data in (({},{}),(auth,{}),({'X-AIFIT-Audit-Case':'a'*24},{'audit_debug':'1'}),
+                                 ({**auth,'X-AIFIT-Audit-Case':'../private'},{'audit_debug':'1'})):
+                with service.app.test_request_context('/infer',headers=headers,data=data):
+                    service.audit_stage(photo,'raw')
+                self.assertFalse((Path(folder)/'instance').exists())
+            with service.app.test_request_context('/infer',headers=auth,data={'audit_debug':'1'}):
+                service.audit_stage(photo,'raw')
+            self.assertTrue((Path(folder)/'instance/upper-audit-stages'/('a'*24)/'1-raw.png').exists())
+
     def test_progress_requires_service_auth_and_invalid_input_finishes_failed(self):
         from progress import Progress
         import io
@@ -223,6 +237,26 @@ class LocalWindowsTests(unittest.TestCase):
         self.assertFalse(second.kwargs['segmentation_free'])
         self.assertEqual(second.kwargs['guidance_scale'],3.0)
         self.assertEqual(response.headers['X-AIFIT-Backend'],'fashn')
+
+    def test_long_upper_retains_validated_one_piece_conditioning(self):
+        def photo():
+            stream=io.BytesIO();Image.new('RGB',(128,128)).save(stream,format='PNG');stream.seek(0);return stream
+        prep=Mock();prep.validate_person.return_value=([object()]*33,None)
+        prep.clean_garment.return_value=Image.new('RGB',(128,128),'white');prep.garment_has_person.return_value=False
+        prep.align_upper_shoulders.side_effect=lambda points,output,**kw:output
+        masker=Mock();masker.neck_anchor.return_value='mouth'
+        masker.prepare.return_value=(Image.new('RGB',(128,128)),Image.new('L',(128,128),255),(0,0,128,128),Image.new('L',(128,128)))
+        masker.restore_exposed_skin.side_effect=lambda original,preview,**kwargs:preview
+        masker.restore_plain_surface.side_effect=lambda preview,*a,**kw:preview
+        masker.restore_lower_layers.side_effect=lambda original,preview,*a,**kw:preview
+        masker.restore_background_edges.side_effect=lambda original,preview,*a,**kw:preview
+        masker.check_sleeve_coverage.return_value={'passed':True};masker.check_upper_surface.return_value={'passed':True};masker.check_upper_length.return_value={'passed':True}
+        pipeline=Mock(return_value=[Image.new('RGB',(128,128),'blue')]);pipeline.last_safety_blocked=False
+        with patch.object(service,'backend_name','fashn'),patch.object(service,'pipeline',pipeline),patch.object(service,'preprocessor',prep),patch.object(service,'clothing_mask',masker),patch.object(service.torch,'Generator',return_value=Mock()):
+            response=service.app.test_client().post('/infer',headers={'Authorization':'Bearer '+service.KEY},data={'person':(photo(),'p.png'),'garment':(photo(),'g.png'),'category':'upper','upper_length':'long','engine':'fashn'})
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(pipeline.call_args.kwargs['category'],'overall')
+        self.assertFalse(pipeline.call_args.kwargs['segmentation_free'])
 
     def test_sleeve_refinement_returns_only_a_rechecked_passing_candidate(self):
         from preprocessing import InputRejected

@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-04",
+  "theme": {
+    "name": "Warm Editorial",
+    "implemented": true,
+    "desktop_screenshot": "reports/warm-editorial-history-desktop.png",
+    "mobile_screenshot": "reports/warm-editorial-history-mobile.png",
+    "hero": "static/assets/warm-editorial-hero.webp"
+  },
+  "history": {
+    "implemented": true,
+    "placement": "Below Your photo",
+    "can_reuse_generated_image": true,
+    "can_remove_saved_look": true,
+    "private_per_account": true,
+    "retention_hours": 24,
+    "reuse_extends_retention": false,
+    "reload_persistence_verified": true
+  },
+  "generation": {
+    "async_submission": true,
+    "progress_returns_saved_result": true,
+    "background_capacity": 4,
+    "purpose": "Avoid holding a Vercel proxy request open throughout GPU inference.",
+    "preprocessing_version": "upper-repair-v51"
+  },
+  "checks": {
+    "app_sizing_analytics_access": 77,
+    "gpu_service": 153,
+    "deployment_package": 2,
+    "warm_history_browser": "passed with mocked GPU; actual visual fidelity is separate"
+  },
+  "deployment": {
+    "authorized": true,
+    "published": true,
+    "blocker": null,
+    "architecture": "Vercel static interface + authenticated laptop API + local CUDA GPU",
+    "private_data_uploaded": false,
+    "project": "ai-fit-2-mod",
+    "project_created": true,
+    "state": "READY",
+    "url": "https://ai-fit-2-mod.vercel.app",
+    "deployment_id": "dpl_82DK5kbtksuvjXgaWp71HnQiUkhm",
+    "frontend_only": false,
+    "backend_connected": true,
+    "backend_origin": "https://antiques-kerosene-shallow.ngrok-free.dev",
+    "availability": "Fixed account-assigned backend address. Start START-AI-FIT-LIVE.bat after laptop restart. Laptop, internet, API and tunnel must remain on; free-plan usage limits apply.",
+    "evidence": "reports/ngrok-fixed-domain-check.json",
+    "last_repair": "Replaced temporary Cloudflare tunnel with approved fixed ngrok endpoint; retired old Cloudflare agent. Restart test passed without redeployment.",
+    "backend_provider": "ngrok Free",
+    "fixed_backend_domain": true,
+    "restart_verified": true
+  },
+  "day_1_day_2": {
+    "fully_complete": false,
+    "next": "Compare FASHN lower probes, retest observed failures, and obtain at least three acceptable lower pairs. Existing upper edge cases remain excluded/open.",
+    "quality_note": "Software checks and HTTP success are not model accuracy or universal photo acceptance.",
+    "live_cases": 8,
+    "generated_outputs": 6,
+    "top_demo_candidates_with_caveats": 4,
+    "lower_demo_approved": 0,
+    "lower_mask_fix": "Recognised trouser pixels are no longer frozen by geometric hand/shoe guards. Regression test passed; live visual retests pending."
+  },
+  "updated_date": "2026-12-05"
+}

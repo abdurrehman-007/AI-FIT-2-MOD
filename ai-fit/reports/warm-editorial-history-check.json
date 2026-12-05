@@ -1,0 +1,9 @@
+{
+  "status": "passed",
+  "theme": "Warm Editorial",
+  "history_persists_reload": true,
+  "reuse_for_new_category": true,
+  "private_after_logout": true,
+  "mobile_overflow": false,
+  "gpu": "mocked; functional flow only"
+}

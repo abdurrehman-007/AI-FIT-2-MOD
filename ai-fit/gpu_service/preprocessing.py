@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 from pose_geometry import visible, pose_difference, body_width_difference, align_upper_shoulders, cropped_upper
+from face_context import stable_face_context
 
 
 class InputRejected(ValueError):
@@ -107,12 +108,13 @@ class PhotoPreprocessor:
             raise InputRejected('The generated pose could not be verified. This result was not saved; try another garment photo.') from error
         return align_upper_shoulders(output,original_points,generated_points,neck_anchor=neck_anchor)
 
-    def check_output_pose(self, original_points, output, category, original_foreground=None, neck_anchor='mouth'):
+    def check_output_pose(self, original_points, output, category, original_foreground=None, neck_anchor='mouth', source_image=None):
         try:
             output_points, output_foreground=self.validate_person(output,category,include_foreground=True)
         except InputRejected as error:
             raise InputRejected('The generated pose could not be verified. Try a garment-only photo; this result was not saved.') from error
-        report=pose_difference(original_points,output_points,output.size,category,neck_anchor=neck_anchor)
+        checked_points=stable_face_context(original_points,output_points,source_image,output,neck_anchor) if category=='upper' else output_points
+        report=pose_difference(original_points,checked_points,output.size,category,neck_anchor=neck_anchor)
         if report.get('neck_changed'):
             raise InputRejected('The generated preview stretched the neck or moved the shoulders too much. This result was not saved. Try a different garment photo.')
         if not report['passed']:

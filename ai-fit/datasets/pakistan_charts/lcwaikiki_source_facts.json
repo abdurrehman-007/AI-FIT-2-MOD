@@ -1,0 +1,80 @@
+{
+  "source_url": "https://www.lcwaikiki.rs/en/static/sizechart",
+  "verified_on": "2026-12-03",
+  "basis": "Body circumferences in cm",
+  "source_sections": [
+    "Men's Body Measurements (cm)",
+    "Women's Body Measurements (cm)"
+  ],
+  "licence": "No open dataset licence established. Numerical chart facts and attribution only; no page prose/images copied. No brand endorsement.",
+  "original_values": {
+    "men": {
+      "source_labels": [
+        "46/XS",
+        "48/S",
+        "50/M",
+        "52/L",
+        "54/XL",
+        "56/XXL"
+      ],
+      "chest": [
+        86,
+        92,
+        98,
+        104,
+        110,
+        118
+      ],
+      "waist": [
+        83,
+        88,
+        93,
+        98,
+        104,
+        112
+      ],
+      "hips": [
+        93,
+        98,
+        103,
+        108,
+        114,
+        120
+      ]
+    },
+    "women": {
+      "source_labels": [
+        "34/XS",
+        "36/S",
+        "38/M",
+        "40/L",
+        "42/XL",
+        "44/2XL"
+      ],
+      "chest": [
+        78,
+        84,
+        90,
+        95,
+        100,
+        106
+      ],
+      "waist": [
+        66,
+        70,
+        74,
+        79,
+        84,
+        90
+      ],
+      "hips": [
+        86,
+        92,
+        98,
+        103,
+        108,
+        114
+      ]
+    }
+  }
+}

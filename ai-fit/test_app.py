@@ -271,4 +271,107 @@ class ApplicationTests(unittest.TestCase):
         self.assertEqual(data['tryons'],0);self.assertEqual(data['failed'],1)
 
 
+    def test_back_reference_is_rejected_before_gpu_and_survives_csv_update(self):
+        st,p=self.product();p['reference_view']='back';self.app.store.put('products',p['id'],p)
+        self.app.config['CATVTON_URL']='http://gpu.test'
+        with patch('requests.post') as gpu:
+            response=self.post('/tryon',{'product':p['id']})
+            self.assertEqual(response.status_code,400)
+            self.assertIn('front-view',response.json['error'])
+            gpu.assert_not_called()
+        token=self.client.get('/api/bootstrap').json['csrf']
+        csv='sku,name,category,price,stock,sizes\nSH01,Updated,upper,3000,2,S|M|L\n'
+        response=self.client.post('/api/inventory/import',data={'file':(io.BytesIO(csv.encode()),'items.csv')},headers={'X-CSRF-Token':token})
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual(self.app.store.get('products',p['id'])['reference_view'],'back')
+
+    def test_reference_view_validation_and_front_replacement(self):
+        st,p=self.product()
+        self.assertEqual(p['reference_view'],'front')
+        for view,status in [('back',200),('sideways',400),('front',200)]:
+            response=self.post('/products',{**p,'reference_view':view})
+            self.assertEqual(response.status_code,status,response.json)
+        self.assertEqual(self.app.store.get('products',p['id'])['reference_view'],'front')
+
+
+    def test_sleeve_and_surface_attributes_validate_persist_and_reach_gpu(self):
+        st,p=self.product();p['image']=self.upload('garment').json['id']
+        p.update(sleeve_length='short',surface='plain')
+        response=self.post('/products',p);self.assertEqual(response.status_code,200,response.json)
+        for field,value in (('sleeve_length','sometimes'),('surface','unknown')):
+            self.assertEqual(self.post('/products',{**p,field:value}).status_code,400)
+        stored=self.app.store.get('products',p['id']);self.assertEqual(stored['sleeve_length'],'short');self.assertEqual(stored['surface'],'plain')
+        person=self.upload().json;self.app.config['CATVTON_URL']='http://gpu.test'
+        result=Mock(content=jpeg().getvalue(),status_code=200,headers={});result.raise_for_status.return_value=None
+        with patch('requests.post',return_value=result) as infer:
+            response=self.post('/tryon',{'photo':person['id'],'product':p['id']})
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual(infer.call_args.kwargs['data']['sleeve_length'],'short')
+        self.assertEqual(infer.call_args.kwargs['data']['surface'],'plain')
+        token=self.client.get('/api/bootstrap').json['csrf']
+        csv='sku,name,category,price,stock,sizes\n'+p['sku']+',Updated,upper,1000,3,S|M\n'
+        r=self.client.post('/api/inventory/import',data={'file':(io.BytesIO(csv.encode()),'items.csv')},headers={'X-CSRF-Token':token})
+        self.assertEqual(r.status_code,200,r.json)
+        self.assertEqual(self.app.store.get('products',p['id'])['sleeve_length'],'short')
+
+    def test_generated_history_reuses_exact_result_as_next_model_input(self):
+        st,p=self.product();p['image']=self.upload('garment').json['id'];self.app.store.put('products',p['id'],p)
+        photo=self.upload().json;self.app.config['CATVTON_URL']='http://gpu.test'
+        result=Mock(content=jpeg().getvalue(),status_code=200,headers={});result.raise_for_status.return_value=None
+        with patch('requests.post',return_value=result):
+            first=self.post('/tryon',{'photo':photo['id'],'product':p['id']}).json
+        history=self.client.get('/api/tryon-history');self.assertEqual(history.status_code,200)
+        self.assertIn('no-store',history.headers['Cache-Control']);self.assertEqual(history.json['total'],1)
+        self.assertEqual(history.json['history'][0]['garment'],p['name'])
+        self.assertEqual(self.post('/tryon-history/'+first['id']+'/use',{'consent':False}).status_code,400)
+        reused=self.post('/tryon-history/'+first['id']+'/use',{'consent':True});self.assertEqual(reused.status_code,200)
+        copied=self.app.store.get('images',reused.json['id']);original=self.app.store.get('images',first['id'])
+        self.assertEqual(copied['kind'],'person');self.assertEqual(copied['created'],original['created'])
+        original_bytes=(Path(self.tmp.name)/'images'/first['id']).read_bytes()
+        self.assertEqual((Path(self.tmp.name)/'images'/copied['id']).read_bytes(),original_bytes)
+        with patch('requests.post',return_value=result) as infer:
+            second=self.post('/tryon',{'photo':copied['id'],'product':p['id']})
+        self.assertEqual(second.status_code,200);self.assertEqual(infer.call_args.kwargs['files']['person'][1],original_bytes)
+        self.assertEqual(self.client.get('/api/tryon-history').json['total'],2)
+
+    def test_history_is_private_excludes_expired_and_supports_legacy_results(self):
+        st,p=self.product();p['image']=self.upload('garment').json['id'];self.app.store.put('products',p['id'],p)
+        self.app.config['CATVTON_URL']='http://gpu.test';photo=self.upload().json
+        result=Mock(content=jpeg().getvalue(),status_code=200,headers={});result.raise_for_status.return_value=None
+        with patch('requests.post',return_value=result):first=self.post('/tryon',{'photo':photo['id'],'product':p['id']}).json
+        row=self.app.store.get('images',first['id'])
+        for field in ('product','category','store','source_photo','tryon'):row.pop(field,None)
+        self.app.store.put('images',row['id'],row)
+        self.assertEqual(self.client.get('/api/tryon-history').json['history'][0]['garment'],p['name'])
+        outsider=self.app.test_client();self.assertEqual(outsider.get('/api/tryon-history').status_code,401)
+        self.register('history-outsider@example.test',outsider)
+        self.assertEqual(outsider.get('/api/tryon-history').json['history'],[])
+        self.assertEqual(self.post('/tryon-history/'+row['id']+'/use',{'consent':True},outsider).status_code,404)
+        row['created']=time.time()-86401;self.app.store.put('images',row['id'],row)
+        self.assertEqual(self.client.get('/api/tryon-history').json['history'],[])
+        self.assertEqual(self.post('/tryon-history/'+row['id']+'/use',{'consent':True}).status_code,410)
+        self.assertEqual(self.client.get('/api/tryon-history?limit=0').status_code,400)
+
+    def test_async_generation_returns_promptly_and_progress_delivers_saved_result(self):
+        from threading import Event
+        st,p=self.product();p['image']=self.upload('garment').json['id'];self.app.store.put('products',p['id'],p)
+        photo=self.upload().json;self.app.config['CATVTON_URL']='http://gpu.test';gate=Event();entered=Event()
+        response=Mock(content=jpeg().getvalue(),status_code=200,headers={});response.raise_for_status.return_value=None
+        def infer(*args,**kwargs):entered.set();gate.wait(4);return response
+        rid='e'*32
+        with patch('requests.post',side_effect=infer),patch('requests.get',return_value=Mock(status_code=404)):
+            try:
+                submitted=self.post('/tryon',{'photo':photo['id'],'product':p['id'],'request_id':rid,'async':True})
+                self.assertEqual(submitted.status_code,202);self.assertTrue(entered.wait(1))
+                self.assertEqual(self.client.get('/api/tryon-progress/'+rid).json['status'],'running')
+            finally:gate.set()
+            for _ in range(200):
+                state=self.app.store.get('tryon_jobs',rid)
+                if state['status']!='running':break
+                time.sleep(.01)
+            self.assertEqual(state['status'],'complete')
+            progress=self.client.get('/api/tryon-progress/'+rid).json
+            self.assertEqual(progress['result']['id'],state['result']['id'])
+            self.assertEqual(self.client.get('/api/tryon-history').json['total'],1)
+
 if __name__=='__main__': unittest.main(verbosity=2)

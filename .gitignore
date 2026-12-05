@@ -33,3 +33,8 @@ deliverables/
 .git-publish-manifest.json
 
 .publish-2-mod/
+
+# Local-only review outputs and credentials
+ai-fit/tmp/
+ai-fit/output/
+ai-fit/deploy/vercel-frontend/

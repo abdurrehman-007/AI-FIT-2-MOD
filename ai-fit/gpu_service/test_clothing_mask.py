@@ -14,6 +14,17 @@ from clothing_mask import ClothingMask, restore_crop
 
 
 class ClothingMaskTests(unittest.TestCase):
+    def test_masked_short_top_requires_existing_clothing_and_short_reference(self):
+        from unittest.mock import patch
+        garment=Image.new('RGB',(100,100),'white');garment.info['long_sleeves']=False
+        labels=np.full((400,300),5,np.uint8)
+        with patch.object(self.masker,'_labels',return_value=labels):
+            self.assertTrue(self.masker.prefer_masked_short_upper(self.person,garment))
+            labels[:]=14
+            self.assertFalse(self.masker.prefer_masked_short_upper(self.person,garment))
+            labels[:]=5;garment.info['long_sleeves']=True
+            self.assertFalse(self.masker.prefer_masked_short_upper(self.person,garment))
+
     def test_short_source_sampling_guard_excludes_bare_and_covered_arms(self):
         from types import SimpleNamespace
         from unittest.mock import patch
@@ -80,6 +91,27 @@ class ClothingMaskTests(unittest.TestCase):
         result=restore_crop(Image.new('RGB',mask.size,'blue'),self.person,mask,box,protected)
         self.assertEqual(result.getpixel((118,125)),(0,0,255))
         for xy in ((150,65),(150,95),(150,350)):
+            self.assertEqual(result.getpixel(xy),self.person.getpixel(xy))
+        garment=Image.new('RGB',(100,180),'green');garment.info['garment_silhouette']=Image.new('L',garment.size,255)
+        for length in ('standard','long'):
+            _,mask,box,protected=self.masker.prepare(self.person,'upper',(384,512),landmarks=points,
+                foreground=Image.fromarray(fg),garment=garment,upper_length=length,include_protection=True)
+            result=restore_crop(Image.new('RGB',mask.size,'blue'),self.person,mask,box,protected)
+            for xy in ((150,65),(150,95)):
+                self.assertEqual(result.getpixel(xy),self.person.getpixel(xy))
+
+    def test_new_collar_can_cover_lower_neck_without_moving_face_or_upper_neck(self):
+        from types import SimpleNamespace
+        points=[SimpleNamespace(x=0.,y=0.,visibility=0.,presence=0.) for _ in range(33)]
+        for i,x,y in ((9,143,70),(10,157,70),(11,90,140),(12,210,140),(23,100,270),(24,200,270)):
+            points[i]=SimpleNamespace(x=x/299,y=y/399,visibility=1.,presence=1.)
+        self.labels[70:160,135:165]=13
+        garment=Image.new('RGB',(180,220),'blue');garment.info['garment_silhouette']=Image.new('L',garment.size,255)
+        _,mask,box,protected=self.masker.prepare(self.person,'upper',(384,512),
+            landmarks=points,foreground=Image.new('F',self.person.size,1),garment=garment,include_protection=True)
+        result=restore_crop(Image.new('RGB',mask.size,'blue'),self.person,mask,box,protected)
+        self.assertEqual(result.getpixel((150,138)),(0,0,255))
+        for xy in ((150,60),(150,90),(150,110),(150,320)):
             self.assertEqual(result.getpixel(xy),self.person.getpixel(xy))
 
     def test_thigh_length_is_valid_but_long_sleeves_cannot_fake_a_long_body(self):
@@ -273,6 +305,16 @@ class ClothingMaskTests(unittest.TestCase):
             garment.paste((20,20,20),(55,35,61,41))
             self.assertIs(self.masker.restore_plain_surface(preview,garment),preview)
 
+    def test_plain_white_removes_invented_grey_emblem_and_preserves_real_grey_print(self):
+        from unittest.mock import patch
+        garment=Image.new('RGB',(100,100),'white');garment.info['garment_silhouette']=Image.new('L',garment.size,255)
+        preview=Image.new('RGB',(100,100),(230,230,230));preview.paste((135,135,135),(65,35,73,43))
+        with patch.object(self.masker,'_labels',return_value=np.full((100,100),5,np.uint8)):
+            fixed=self.masker.restore_plain_surface(preview,garment)
+            self.assertGreater(min(fixed.getpixel((68,38))),190)
+            garment.paste((135,135,135),(65,35,73,43))
+            self.assertIs(self.masker.restore_plain_surface(preview,garment),preview)
+
     def test_long_target_rejects_exposed_forearm_and_accepts_fabric(self):
         from types import SimpleNamespace
         points=[SimpleNamespace(x=.5,y=.5,visibility=0.,presence=0.) for _ in range(33)]
@@ -285,6 +327,22 @@ class ClothingMaskTests(unittest.TestCase):
         self.assertTrue(report['available'])
         self.assertFalse(report['passed'])
         self.labels[190:300,220:250]=7
+        self.assertTrue(self.masker.check_sleeve_coverage(self.person,points,garment)['passed'])
+
+    def test_short_sleeve_reference_rejects_sleeveless_output_but_allows_vest_reference(self):
+        from types import SimpleNamespace
+        points=[SimpleNamespace(x=0.,y=0.,visibility=0.,presence=0.) for _ in range(33)]
+        for i,x,y in ((11,90,100),(12,210,100),(13,90,200),(14,210,200),(15,90,300),(16,210,300)):
+            points[i]=SimpleNamespace(x=x/299,y=y/399,visibility=1.,presence=1.)
+        garment=Image.new('RGB',(100,100),'blue');alpha=Image.new('L',garment.size)
+        alpha.paste(255,(30,10,70,100));alpha.paste(255,(0,15,100,40))
+        garment.info.update(garment_silhouette=alpha,long_sleeves=False)
+        self.labels[:]=14
+        report=self.masker.check_sleeve_coverage(self.person,points,garment)
+        self.assertFalse(report['passed']);self.assertEqual(report['cap_arms'],[15,16])
+        self.labels[100:165,75:105]=5;self.labels[100:165,195:225]=5
+        self.assertTrue(self.masker.check_sleeve_coverage(self.person,points,garment)['passed'])
+        self.labels[:]=14;alpha.paste(0,(0,0,100,100));alpha.paste(255,(30,10,70,100))
         self.assertTrue(self.masker.check_sleeve_coverage(self.person,points,garment)['passed'])
 
     def test_plain_dark_emblem_repair_preserves_zip_print_and_protected_pixels(self):
@@ -333,6 +391,16 @@ class ClothingMaskTests(unittest.TestCase):
         self.assertEqual(result.getpixel((22,15)),original.getpixel((22,15)))
         self.assertEqual(result.getpixel((8,15)),preview.getpixel((8,15)))
 
+    def test_neck_tone_seam_repairs_only_skin_colours_absent_from_reference(self):
+        from unittest.mock import patch
+        source=Image.new('RGB',(40,40),(180,125,90));preview=Image.new('RGB',source.size,(210,150,110))
+        source_labels=np.full((40,40),13,np.uint8);output_labels=np.full_like(source_labels,5)
+        for colour,expected in (('white',source.getpixel((20,20))),((200,160,120),preview.getpixel((20,20)))):
+            garment=Image.new('RGB',(40,40),colour);garment.info['garment_silhouette']=Image.new('L',garment.size,255)
+            with patch.object(self.masker,'_labels',side_effect=[source_labels,output_labels]):
+                fixed=self.masker.restore_exposed_skin(source,preview,garment=garment)
+            self.assertEqual(fixed.getpixel((20,20)),expected)
+
     def test_skin_restoration_does_not_reintroduce_old_cuff(self):
         from unittest.mock import patch
         source=Image.new('RGB',(100,100),(20,25,35))
@@ -364,6 +432,32 @@ class ClothingMaskTests(unittest.TestCase):
         for xy in ((150, 60), (150, 320), (20, 200)):
             self.assertEqual(result.getpixel(xy), self.person.getpixel(xy))
         self.assertEqual(result.getpixel((150, 180)), (0, 0, 255))
+
+    def test_upper_fills_internal_parser_holes_only_with_foreground_agreement(self):
+        self.labels[140:180,110:150]=0
+        foreground=Image.new('F',self.person.size,1)
+        for confident in (True,False):
+            if not confident:foreground.paste(0,(110,140,150,180))
+            _,mask,box,protected=self.masker.prepare(self.person,'upper',(384,512),
+                foreground=foreground,include_protection=True)
+            result=restore_crop(Image.new('RGB',mask.size,'blue'),self.person,mask,box,protected)
+            self.assertEqual(result.getpixel((130,160)),(0,0,255) if confident else self.person.getpixel((130,160)))
+            self.assertEqual(result.getpixel((150,60)),self.person.getpixel((150,60)))
+            self.assertEqual(result.getpixel((150,320)),self.person.getpixel((150,320)))
+
+    def test_long_upper_replaces_existing_wide_hem_without_editing_lower_trousers(self):
+        from types import SimpleNamespace
+        points=[SimpleNamespace(x=0.,y=0.,visibility=0.,presence=0.) for _ in range(33)]
+        for i,x,y in ((11,90,100),(12,210,100),(23,100,230),(24,200,230),
+                      (25,110,300),(26,190,300)):
+            points[i]=SimpleNamespace(x=x/299,y=y/399,visibility=1.,presence=1.)
+        self.labels[100:330,80:220]=6;self.labels[330:,90:210]=9
+        foreground=Image.fromarray((self.labels>0).astype(np.float32))
+        _,mask,box,protected=self.masker.prepare(self.person,'upper',(384,512),
+            landmarks=points,foreground=foreground,upper_length='long',include_protection=True)
+        result=restore_crop(Image.new('RGB',mask.size,'blue'),self.person,mask,box,protected)
+        self.assertEqual(result.getpixel((150,320)),(0,0,255))
+        self.assertEqual(result.getpixel((150,365)),self.person.getpixel((150,365)))
 
     def test_short_shirt_does_not_recolour_the_bottom_of_a_long_dress(self):
         from types import SimpleNamespace
@@ -399,6 +493,32 @@ class ClothingMaskTests(unittest.TestCase):
         result=restore_crop(Image.new('RGB',mask.size,'blue'),self.person,mask,box,protected)
         self.assertEqual(result.getpixel((233,270)),(0,0,255))
         self.assertEqual(result.getpixel((150,320)),self.person.getpixel((150,320)))
+
+    def test_one_piece_source_allows_shirt_hem_over_upper_legs_only(self):
+        from types import SimpleNamespace
+        points=[SimpleNamespace(x=0.,y=0.,visibility=0.,presence=0.) for _ in range(33)]
+        for i,x,y in ((11,90,100),(12,210,100),(23,100,250),(24,200,250)):
+            points[i]=SimpleNamespace(x=x/299,y=y/399,visibility=1.,presence=1.)
+        self.labels[100:260,80:220]=6
+        self.labels[230:390,90:135]=16
+        self.labels[230:390,165:210]=17
+        garment=Image.new('RGB',(200,180),'white')
+        garment.info['garment_silhouette']=Image.new('L',garment.size,255)
+        foreground=Image.new('F',self.person.size,1)
+        _,mask,box,protected=self.masker.prepare(self.person,'upper',(384,512),
+            landmarks=points,garment=garment,foreground=foreground,include_protection=True)
+        result=restore_crop(Image.new('RGB',mask.size,'blue'),self.person,mask,box,protected)
+        self.assertEqual(result.getpixel((115,250)),(0,0,255))
+        for xy in ((115,310),(150,60),(20,250)):
+            self.assertEqual(result.getpixel(xy),self.person.getpixel(xy))
+        # An ordinary shirt, or absent independent foreground, cannot enable it.
+        for labels,fg in ((np.where(self.labels==6,5,self.labels),foreground),(self.labels,None)):
+            from unittest.mock import patch
+            with patch.object(self.masker,'_labels',return_value=labels):
+                _,mask,box,protected=self.masker.prepare(self.person,'upper',(384,512),
+                    landmarks=points,garment=garment,foreground=fg,include_protection=True)
+            result=restore_crop(Image.new('RGB',mask.size,'blue'),self.person,mask,box,protected)
+            self.assertEqual(result.getpixel((115,250)),self.person.getpixel((115,250)))
 
     def test_background_cleanup_keeps_new_fabric_and_restores_scene(self):
         from unittest.mock import patch
@@ -597,6 +717,19 @@ class ClothingMaskTests(unittest.TestCase):
         result=restore_crop(Image.new('RGB',mask.size,'blue'),self.person,mask,box,protected)
         self.assertEqual(result.getpixel((150,320)),self.person.getpixel((150,320)))
         self.assertEqual(result.getpixel((150,280)),(0,0,255))
+
+    def test_lower_geometric_guards_do_not_freeze_old_pockets_or_trouser_cuffs(self):
+        from unittest.mock import patch
+        hand=np.zeros((400,300),np.uint8);hand[275:295,160:180]=255
+        foot=np.zeros_like(hand);foot[370:395,100:120]=255
+        self.labels[390:395,100:120]=18
+        with patch('clothing_mask.hand_protection',return_value=hand),patch('clothing_mask.foot_protection',return_value=foot):
+            _,mask,box,protected=self.masker.prepare(self.person,'lower',(384,512),include_protection=True)
+        result=restore_crop(Image.new('RGB',mask.size,'blue'),self.person,mask,box,protected)
+        self.assertEqual(result.getpixel((170,285)),(0,0,255))
+        self.assertEqual(result.getpixel((110,380)),(0,0,255))
+        self.assertEqual(result.getpixel((110,392)),self.person.getpixel((110,392)))
+        self.assertEqual(result.getpixel((150,180)),self.person.getpixel((150,180)))
 
     def test_long_sleeved_target_keeps_full_body_context_when_ankles_are_visible(self):
         from types import SimpleNamespace

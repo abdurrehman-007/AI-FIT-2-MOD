@@ -72,6 +72,25 @@ class Store:
             with self.connect() as db:
                 db.execute('DELETE FROM documents WHERE collection=? AND id=?', (collection,key))
 
+    def update_fields(self, collection, key, fields):
+        """Atomically replace named top-level fields without rewriting other settings."""
+        if not fields or any(not isinstance(name,str) or not name.isidentifier() for name in fields):
+            raise ValueError('Provide named top-level fields.')
+        if self.backend == 'firestore':
+            from google.api_core.exceptions import NotFound
+            try:
+                self.remote.collection(collection).document(key).update(fields)
+                return True
+            except NotFound:
+                return False
+        arguments=[]
+        for name,value in fields.items():
+            arguments.extend(('$.'+name,json.dumps(value)))
+        replacements=','.join('?,json(?)' for _ in fields)
+        with self.connect() as db:
+            return db.execute('UPDATE documents SET body=json_set(body,'+replacements+') WHERE collection=? AND id=?',
+                              (*arguments,collection,key)).rowcount == 1
+
     def replace_password(self, uid, expected, password, version):
         fields = {'password':password, 'password_version':version}
         if self.backend == 'firestore':

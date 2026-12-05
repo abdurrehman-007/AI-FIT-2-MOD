@@ -62,5 +62,203 @@
         }
       }
     }
+  },
+  {
+    "id": "lcwaikiki-men",
+    "name": "LC Waikiki men body reference",
+    "brand": "LC Waikiki",
+    "source_url": "https://www.lcwaikiki.rs/en/static/sizechart",
+    "verified_on": "2026-12-03",
+    "units": "in",
+    "basis": "body circumference",
+    "source_units": "cm",
+    "population": "International menswear reference; not Pakistani population validation",
+    "limitations": "General body targets, not product-specific garment dimensions or verified physical fit. Full-outfit comparison checks chest/bust, waist and hips only; separate set pieces may need different sizes. Confirm brand, cut, lengths and applicability before assigning.",
+    "mapping": "Source cm divided by exactly 2.54; bust maps to chest, women 2XL maps to XXL. No ranges averaged, no missing dimensions inferred. Optional lengths are not imported.",
+    "charts": {
+      "upper": {
+        "XS": {
+          "chest": 33.8583,
+          "waist": 32.6772
+        },
+        "S": {
+          "chest": 36.2205,
+          "waist": 34.6457
+        },
+        "M": {
+          "chest": 38.5827,
+          "waist": 36.6142
+        },
+        "L": {
+          "chest": 40.9449,
+          "waist": 38.5827
+        },
+        "XL": {
+          "chest": 43.3071,
+          "waist": 40.9449
+        },
+        "XXL": {
+          "chest": 46.4567,
+          "waist": 44.0945
+        }
+      },
+      "lower": {
+        "XS": {
+          "waist": 32.6772,
+          "hips": 36.6142
+        },
+        "S": {
+          "waist": 34.6457,
+          "hips": 38.5827
+        },
+        "M": {
+          "waist": 36.6142,
+          "hips": 40.5512
+        },
+        "L": {
+          "waist": 38.5827,
+          "hips": 42.5197
+        },
+        "XL": {
+          "waist": 40.9449,
+          "hips": 44.8819
+        },
+        "XXL": {
+          "waist": 44.0945,
+          "hips": 47.2441
+        }
+      },
+      "overall": {
+        "XS": {
+          "chest": 33.8583,
+          "waist": 32.6772,
+          "hips": 36.6142
+        },
+        "S": {
+          "chest": 36.2205,
+          "waist": 34.6457,
+          "hips": 38.5827
+        },
+        "M": {
+          "chest": 38.5827,
+          "waist": 36.6142,
+          "hips": 40.5512
+        },
+        "L": {
+          "chest": 40.9449,
+          "waist": 38.5827,
+          "hips": 42.5197
+        },
+        "XL": {
+          "chest": 43.3071,
+          "waist": 40.9449,
+          "hips": 44.8819
+        },
+        "XXL": {
+          "chest": 46.4567,
+          "waist": 44.0945,
+          "hips": 47.2441
+        }
+      }
+    }
+  },
+  {
+    "id": "lcwaikiki-women",
+    "name": "LC Waikiki women body reference",
+    "brand": "LC Waikiki",
+    "source_url": "https://www.lcwaikiki.rs/en/static/sizechart",
+    "verified_on": "2026-12-03",
+    "units": "in",
+    "basis": "body circumference",
+    "source_units": "cm",
+    "population": "International womenswear reference; not Pakistani population validation",
+    "limitations": "General body targets, not product-specific garment dimensions or verified physical fit. Full-outfit comparison checks chest/bust, waist and hips only; separate set pieces may need different sizes. Confirm brand, cut, lengths and applicability before assigning.",
+    "mapping": "Source cm divided by exactly 2.54; bust maps to chest, women 2XL maps to XXL. No ranges averaged, no missing dimensions inferred. Optional lengths are not imported.",
+    "charts": {
+      "upper": {
+        "XS": {
+          "chest": 30.7087,
+          "waist": 25.9843
+        },
+        "S": {
+          "chest": 33.0709,
+          "waist": 27.5591
+        },
+        "M": {
+          "chest": 35.4331,
+          "waist": 29.1339
+        },
+        "L": {
+          "chest": 37.4016,
+          "waist": 31.1024
+        },
+        "XL": {
+          "chest": 39.3701,
+          "waist": 33.0709
+        },
+        "XXL": {
+          "chest": 41.7323,
+          "waist": 35.4331
+        }
+      },
+      "lower": {
+        "XS": {
+          "waist": 25.9843,
+          "hips": 33.8583
+        },
+        "S": {
+          "waist": 27.5591,
+          "hips": 36.2205
+        },
+        "M": {
+          "waist": 29.1339,
+          "hips": 38.5827
+        },
+        "L": {
+          "waist": 31.1024,
+          "hips": 40.5512
+        },
+        "XL": {
+          "waist": 33.0709,
+          "hips": 42.5197
+        },
+        "XXL": {
+          "waist": 35.4331,
+          "hips": 44.8819
+        }
+      },
+      "overall": {
+        "XS": {
+          "chest": 30.7087,
+          "waist": 25.9843,
+          "hips": 33.8583
+        },
+        "S": {
+          "chest": 33.0709,
+          "waist": 27.5591,
+          "hips": 36.2205
+        },
+        "M": {
+          "chest": 35.4331,
+          "waist": 29.1339,
+          "hips": 38.5827
+        },
+        "L": {
+          "chest": 37.4016,
+          "waist": 31.1024,
+          "hips": 40.5512
+        },
+        "XL": {
+          "chest": 39.3701,
+          "waist": 33.0709,
+          "hips": 42.5197
+        },
+        "XXL": {
+          "chest": 41.7323,
+          "waist": 35.4331,
+          "hips": 44.8819
+        }
+      }
+    }
   }
 ]

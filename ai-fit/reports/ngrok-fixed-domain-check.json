@@ -1,0 +1,44 @@
+{
+  "domain": "antiques-kerosene-shallow.ngrok-free.dev",
+  "website": "https://ai-fit-2-mod.vercel.app",
+  "checks": [
+    {
+      "path": "/",
+      "status": 200,
+      "content_type": "text/html; charset=utf-8"
+    },
+    {
+      "path": "/static/app.js",
+      "status": 200,
+      "content_type": "application/javascript; charset=utf-8"
+    },
+    {
+      "path": "/api/bootstrap",
+      "status": 200,
+      "content_type": "application/json",
+      "stores": 4,
+      "public_url": "https://ai-fit-2-mod.vercel.app"
+    },
+    {
+      "path": "/api/products?store=demo",
+      "status": 200,
+      "content_type": "application/json",
+      "products": 4
+    },
+    {
+      "path": "/api/tryon-history",
+      "status": 401
+    }
+  ],
+  "restart_test": {
+    "same_domain": true,
+    "api_after_restart": 200,
+    "redeployment_required": false
+  },
+  "session_check": {
+    "secure_cookies": true,
+    "valid_csrf_invalid_login": 401
+  },
+  "missing_media_status": 404,
+  "deployment_id": "dpl_82DK5kbtksuvjXgaWp71HnQiUkhm"
+}

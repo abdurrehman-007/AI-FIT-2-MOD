@@ -93,7 +93,19 @@ def ordered_pairs(photos, products):
             yield photo,products[(index+offset)%len(products)]
 
 
-def prepare():
+def active_upper_inventory(products, store=None):
+    """Audit only currently listed tops; never spend inference on removed records."""
+    return sorted((p for p in products if p.get('active') is True and p.get('category')=='upper'
+                   and (store is None or p.get('store')==store)),key=lambda p:p['id'])
+
+
+def reusable_preflight(manifest, version):
+    if not manifest.get('complete') or manifest.get('source_version')!=version:
+        raise ValueError('Cached preflight must be complete and match current inference version.')
+    return ({p['name']:p for p in manifest['photos']},{p['id']:p for p in manifest['products']})
+
+
+def prepare(store=None, reuse_manifest=None):
     from PIL import Image, ImageOps
     import torch
     torch.set_num_threads(4)
@@ -114,12 +126,27 @@ def prepare():
     with sqlite3.connect(ROOT / 'instance/aifit.sqlite3') as connection:
         products = [json.loads(row[0]) for row in connection.execute(
             'SELECT body FROM documents WHERE collection=?', ('products',))]
-    products = sorted((p for p in products if p.get('category') == 'upper'), key=lambda p: p['id'])
+    products = active_upper_inventory(products,store)
+    if not products:
+        raise ValueError('No active upper garments found for the selected inventory.')
     manifest = {'source_version': source_version(), 'prepared_at': time.time(),
+                'inventory_scope':{'store':store,'active_only':True,'category':'upper'},
                 'photos': [], 'products': [], 'excluded_outfit_sources': [str(p.relative_to(folder))
                 for p in (folder / 'outfits').rglob('*') if p.suffix.lower() in EXTENSIONS]}
+    photo_cache,product_cache=({}, {})
+    if reuse_manifest is not None:
+        photo_cache,product_cache=reusable_preflight(json.loads(reuse_manifest.read_text(encoding='utf-8')),manifest['source_version'])
+        manifest['reused_preflight_source']=str(reuse_manifest)
     for path in photos:
         row = {'name': str(path.relative_to(folder)), 'path': str(path), 'sha256': digest(path)}
+        cached=photo_cache.get(row['name'])
+        if cached and cached.get('sha256')==row['sha256']:
+            row.update({k:v for k,v in cached.items() if k not in ('path','name','sha256')})
+            row['preflight_reused']=True
+            manifest['photos'].append(row)
+            save_json(FOLDER/'manifest.json',manifest)
+            print(json.dumps({'photo':row['name'],'status':row['status'],'reused':True}),flush=True)
+            continue
         try:
             im = ImageOps.exif_transpose(Image.open(path)).convert('RGB')
             points, foreground = prep.validate_person(im, 'upper', include_foreground=True)
@@ -136,13 +163,25 @@ def prepare():
         path = ROOT / 'instance/images' / product.get('image', '')
         row = {k: product.get(k) for k in ('id', 'name', 'image', 'store')}
         row['upper_length']=product.get('upper_length') or 'standard'
+        row['reference_view']=product.get('reference_view','front')
+        for field in ('sleeve_length','surface'):row[field]=product.get(field,'auto')
         row['path'] = str(path)
         try:
             if row['upper_length'] not in ('standard','long'):
                 raise ValueError('Invalid inventory upper garment length')
+            if row['reference_view']!='front':
+                raise ValueError('Front-view garment reference required for front-facing try-on.')
             if not path.is_file():
                 raise ValueError('Inventory product has no available image')
             row['sha256'] = digest(path)
+            cached=product_cache.get(row['id'])
+            if cached and cached.get('sha256')==row['sha256'] and cached.get('upper_length','standard')==row['upper_length']:
+                row.update({k:v for k,v in cached.items() if k not in ('id','name','image','store','path','upper_length','sha256','reference_view','sleeve_length','surface')})
+                row['preflight_reused']=True
+                manifest['products'].append(row)
+                save_json(FOLDER/'manifest.json',manifest)
+                print(json.dumps({'product':row['name'],'status':row['status'],'reused':True}),flush=True)
+                continue
             image = ImageOps.exif_transpose(Image.open(path)).convert('RGBA')
             clean = prep.clean_garment(image)
             row['donor_person'] = prep.garment_has_person(clean)
@@ -163,6 +202,11 @@ def prepare():
 
 def pair_id(photo, product, version):
     value = version + photo['name'] + photo['sha256'] + product['id'] + product.get('sha256', '') + product.get('upper_length','standard')
+    if product.get('reference_view','front')!='front':value+=':'+product['reference_view']
+    if product.get('engine','auto')!='auto':value+=':engine='+product['engine']
+    if product.get('category','upper')!='upper':value+=':category='+product['category']
+    for field in ('sleeve_length','surface'):
+        if product.get(field,'auto')!='auto':value+=':'+field+'='+product[field]
     return hashlib.sha256(value.encode()).hexdigest()[:24]
 
 
@@ -220,7 +264,12 @@ def encode_request(photo, product):
     for name, path in (('person', photo['path']), ('garment', product['path'])):
         chunks.append(('--'+boundary+'\r\nContent-Disposition: form-data; name="'+name+'"; filename="image.png"\r\nContent-Type: application/octet-stream\r\n\r\n').encode())
         chunks.append(Path(path).read_bytes()); chunks.append(b'\r\n')
-    chunks.append(('--'+boundary+'\r\nContent-Disposition: form-data; name="category"\r\n\r\nupper\r\n--'+boundary+'\r\nContent-Disposition: form-data; name="upper_length"\r\n\r\n'+product.get('upper_length','standard')+'\r\n--'+boundary+'--\r\n').encode())
+    for name,value in (('category',product.get('category','upper')),('upper_length',product.get('upper_length','standard')),
+                       ('reference_view',product.get('reference_view','front')),('engine',product.get('engine','auto')),
+                       ('sleeve_length',product.get('sleeve_length','auto')),('surface',product.get('surface','auto')),
+                       ('audit_debug','1' if product.get('audit_debug') else '0')):
+        chunks.append(('--'+boundary+'\r\nContent-Disposition: form-data; name="'+name+'"\r\n\r\n'+value+'\r\n').encode())
+    chunks.append(('--'+boundary+'--\r\n').encode())
     return b''.join(chunks), boundary
 
 
@@ -332,12 +381,14 @@ if __name__ == '__main__':
     parser.add_argument('--prepare', action='store_true')
     parser.add_argument('--run', action='store_true')
     parser.add_argument('--limit', type=int)
+    parser.add_argument('--store',help='Restrict preparation to this store ID and active tops.')
+    parser.add_argument('--reuse-preflight',type=Path,help='Reuse identical files from a complete same-version preflight.')
     parser.add_argument('--output', type=Path, default=FOLDER)
     args = parser.parse_args()
     FOLDER = args.output.resolve(); FOLDER.mkdir(parents=True, exist_ok=True)
     (FOLDER / 'outputs').mkdir(exist_ok=True)
     if args.prepare:
-        prepare()
+        prepare(args.store,args.reuse_preflight)
     if args.run:
         try:
             with keep_awake() as awake:

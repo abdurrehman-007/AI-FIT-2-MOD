@@ -27,6 +27,21 @@ def long_sleeve_target(garment):
     return bool(not rows.size or rows.max()>=shape.shape[0]*.60)
 
 
+def short_sleeve_caps(garment):
+    """Recognise sleeve wings, without treating a vest as a T-shirt."""
+    if garment is None:return False
+    if isinstance(garment.info.get('short_sleeve_caps'),bool):return garment.info['short_sleeve_caps']
+    silhouette=garment.info.get('garment_silhouette')
+    if silhouette is None or long_sleeve_target(garment) is not False:return False
+    alpha=np.asarray(silhouette)>127;ys,xs=np.where(alpha)
+    if not xs.size:return False
+    shape=alpha[ys.min():ys.max()+1,xs.min():xs.max()+1]
+    widths=shape.sum(axis=1);h,w=shape.shape
+    body=float(np.median(widths[round(h*.55):max(round(h*.55)+1,round(h*.85))]))
+    wings=widths[round(h*.15):max(round(h*.15)+1,round(h*.45))]
+    return bool(body>0 and np.count_nonzero(wings>body*1.2)>=max(2,round(h*.08)))
+
+
 def short_upper_target(garment):
     """Recognise a clearly short-bodied product; ambiguous lengths stay unknown."""
     silhouette=garment.info.get('garment_silhouette') if garment is not None else None
@@ -159,6 +174,16 @@ class ClothingMask:
         if independent_clothing is not None:cloth |= independent_clothing
         coverage=float(np.mean(cloth[region]))
         return {'passed':coverage>=.6,'available':True,'coverage':coverage}
+
+    def prefer_masked_short_upper(self, image, garment):
+        """Remove old necklines before conditioning an already-clothed short top.
+
+        Bare sources retain the previous mask-free path. No extra model or
+        reduced sampling is introduced; this reuses request-local source parsing.
+        """
+        if long_sleeve_target(garment) is not False:return False
+        labels=self._labels(image)
+        return bool(np.count_nonzero(np.isin(labels,(5,6,7,10,11)))>labels.size*.005)
 
     def has_layered_upper(self, image):
         labels=self._labels(image)
@@ -312,7 +337,7 @@ class ClothingMask:
             pixels[unknown]=plate[unknown]
         return Image.fromarray(pixels)
 
-    def prepare_sleeve_refinement(self, preview, landmarks, wrists, size, edit_mask, protected):
+    def prepare_sleeve_refinement(self, preview, landmarks, wrists, size, edit_mask, protected, short_caps=()):
         """Refine failed sleeves while the accepted torso stays conditioning."""
         if landmarks is None or len(landmarks)!=33:
             return None
@@ -327,6 +352,10 @@ class ClothingMask:
                 continue
             s,e,w=(np.array([landmarks[i].x*(width-1),landmarks[i].y*(height-1)])
                    for i in (shoulder,elbow,wrist))
+            if wrist in short_caps:
+                cv2.line(repair,tuple(np.round(s+(e-s)*.1).astype(int)),
+                         tuple(np.round(s+(e-s)*.6).astype(int)),255,max(5,round(span*.35)))
+                continue
             start=s+(e-s)*.55
             cv2.line(repair,tuple(np.round(start).astype(int)),tuple(np.round(e).astype(int)),255,max(5,round(span*.48)))
             cv2.line(repair,tuple(np.round(e).astype(int)),tuple(np.round(w).astype(int)),255,max(5,round(span*.40)))
@@ -359,6 +388,8 @@ class ClothingMask:
         labels=self._labels(output)
         short_arms=[]
         long_arms=[]
+        cap_arms=[]
+        expected_caps=expected is False and short_sleeve_caps(garment)
         checked=0
         for elbow,wrist in ((13,15),(14,16)):
             if not visible(landmarks[elbow],.55) or not visible(landmarks[wrist],.55):
@@ -382,17 +413,27 @@ class ClothingMask:
                 short_arms.append(wrist)
             if not expected and clothed>=2:
                 long_arms.append(wrist)
+            shoulder=11 if elbow==13 else 12
+            if expected_caps and visible(landmarks[shoulder],.65):
+                s=landmarks[shoulder];missing_cap=0
+                for fraction in (.2,.35,.5):
+                    x=round((s.x+fraction*(a.x-s.x))*(output.width-1))
+                    y=round((s.y+fraction*(a.y-s.y))*(output.height-1))
+                    patch=labels[max(0,y-2):min(output.height,y+3),max(0,x-2):min(output.width,x+3)]
+                    missing_cap+=bool(patch.size and np.mean(np.isin(patch,(0,14,15)))>.6)
+                if missing_cap>=2:cap_arms.append(wrist)
         if expected and source is not None and edit_mask is not None:
             region=self._cropped_arms(self._labels(source),landmarks)&(np.asarray(edit_mask)>127)
             if region.sum()>=32:
                 checked+=1
                 if np.mean(np.isin(labels[region],(14,15)))>.15:
                     short_arms.append(15)
-        return {'passed':not short_arms and not long_arms,'available':checked>0,
-                'short_arms':short_arms,'long_arms':long_arms}
+        return {'passed':not short_arms and not long_arms and not cap_arms,'available':checked>0,
+                'short_arms':short_arms,'long_arms':long_arms,'cap_arms':cap_arms}
 
     def restore_plain_surface(self, preview, garment, edit_mask=None, landmarks=None):
         """Repair small contrasting emblems only on confirmed plain neutral cloth."""
+        if garment is not None and garment.info.get('plain_surface') is False:return preview
         silhouette=garment.info.get('garment_silhouette') if garment is not None else None
         if silhouette is None:return preview
         alpha=np.asarray(silhouette)>127
@@ -410,10 +451,12 @@ class ClothingMask:
         # disables this correction, so actual prints/brands are retained.
         ys,xs=np.where(alpha);center=(xs.min()+xs.max())/2
         reference_gray=cv2.cvtColor(sample,cv2.COLOR_RGB2GRAY)
-        contrast=(reference_gray<85) if white else (reference_gray>110)
+        reference_local=cv2.medianBlur(reference_gray,31)
+        contrast=((reference_gray<180)&(reference_local>205)
+                  &(reference_local.astype(np.int16)-reference_gray>40)) if white else (reference_gray>110)
         reference_interior=cv2.distanceTransform(alpha.astype(np.uint8),cv2.DIST_L2,3)>max(2,min(garment.size)*.005)
         contrast &= reference_interior & (np.abs(np.arange(sample.shape[1])[None,:]-center)>(xs.max()-xs.min()+1)*.05)
-        if np.count_nonzero(contrast)>max(2,alpha.sum()*.0005):return preview
+        if garment.info.get('plain_surface') is not True and np.count_nonzero(contrast)>max(2,alpha.sum()*.0005):return preview
         labels=self._labels(preview)
         clothing=np.isin(labels,(5,6,7,10,11)).astype(np.uint8)
         gray=cv2.cvtColor(np.asarray(preview),cv2.COLOR_RGB2GRAY)
@@ -428,7 +471,7 @@ class ClothingMask:
             center=(landmarks[11].x+landmarks[12].x)*preview.width/2
             span=abs(landmarks[11].x-landmarks[12].x)*preview.width
         interior &= np.abs(np.arange(preview.width)[None,:]-center)>span*.05
-        marks=(((gray<85)&(local>165) if white else (gray>110)&(local<90)&(gray.astype(np.int16)-local>40))&interior).astype(np.uint8)
+        marks=(((gray<180)&(local>205)&(local.astype(np.int16)-gray>40) if white else (gray>110)&(local<90)&(gray.astype(np.int16)-local>40))&interior).astype(np.uint8)
         # Group adjacent letters first; repairing isolated bright strokes leaves
         # their grey outlines behind and copies them into the repaired pixels.
         marks=cv2.morphologyEx(marks,cv2.MORPH_CLOSE,np.ones((3,7),np.uint8))
@@ -457,6 +500,27 @@ class ClothingMask:
             near_clothing=cv2.dilate(source_clothing,kernel)>0
             original_skin &= ~near_clothing | (source_labels==13)
         visible_skin = np.isin(self._labels(preview), (13, 14, 15)).astype(np.uint8)
+        silhouette=garment.info.get('garment_silhouette') if garment is not None else None
+        if silhouette is not None and np.count_nonzero(source_labels==13)>=16:
+            source_hsv=cv2.cvtColor(np.asarray(original.convert('RGB')),cv2.COLOR_RGB2HSV)
+            skin=source_hsv[(source_labels==13)&(source_hsv[:,:,1]>35)&(source_hsv[:,:,2]>50)]
+            alpha=np.asarray(silhouette)>127
+            if skin.size and alpha.any():
+                hue=int(np.argmax(np.bincount(skin[:,0],minlength=180)))
+                reference_hsv=cv2.cvtColor(np.asarray(garment.convert('RGB')),cv2.COLOR_RGB2HSV)[alpha]
+                delta=np.abs(reference_hsv[:,0].astype(np.int16)-hue)
+                similar_reference=(np.minimum(delta,180-delta)<=12)&(reference_hsv[:,1]>30)&(reference_hsv[:,2]>45)
+                if np.mean(similar_reference)<.002:
+                    # A coarse parser can call the newly generated neck base
+                    # "shirt". Restore its original tone only where colour
+                    # agrees with source face/neck skin and is absent from the
+                    # reference. Warm/beige cloth disables this fallback.
+                    output_hsv=cv2.cvtColor(np.asarray(preview.convert('RGB')),cv2.COLOR_RGB2HSV)
+                    delta=np.abs(output_hsv[:,:,0].astype(np.int16)-hue)
+                    skin_colour=((np.minimum(delta,180-delta)<=12)
+                        &(output_hsv[:,:,1]>max(30,float(np.median(skin[:,1]))*.35))
+                        &(np.abs(output_hsv[:,:,2].astype(np.float32)-np.median(skin[:,2]))<80))
+                    visible_skin[(source_labels==13)&skin_colour]=1
         # Keep garment boundary pixels from the preview so new cuffs and
         # collars do not inherit skin from under the shirt.
         visible_skin = cv2.erode(visible_skin, np.ones((5, 5),dtype=np.uint8))
@@ -469,7 +533,7 @@ class ClothingMask:
         distance = cv2.distanceTransform(shared_skin, cv2.DIST_L2, 3)
         # Feather inward so the skin correction does not create a cutout
         # seam at the wrist or bleed into adjacent cloth.
-        mask = Image.fromarray(np.clip(distance*(255/5),0,255).astype(np.uint8))
+        mask = Image.fromarray((np.minimum(distance,5)*(255/5)).astype(np.uint8))
         return Image.composite(original,preview,mask)
 
     def restore_lower_layers(self, original, preview, landmarks, edit_mask, confirmed_lower=None):
@@ -550,6 +614,8 @@ class ClothingMask:
         clothing = np.isin(labels, targets).astype(np.uint8) * 255
         bare_torso = np.zeros_like(labels,dtype=bool)
         bare_collar_top=None
+        bare_collar_center=None
+        bare_collar_span=None
         if (category == 'upper' and np.count_nonzero(clothing) < labels.size*.005
                 and foreground is not None and landmarks is not None and len(landmarks)==33
                 and all(visible(landmarks[i],.65) for i in (11,12,23,24))):
@@ -580,6 +646,8 @@ class ClothingMask:
                     shoulder_y=(landmarks[11].y+landmarks[12].y)*person.height/2
                     if mouth_y<shoulder_y:
                         bare_collar_top=round(mouth_y+(shoulder_y-mouth_y)*.4)
+                        bare_collar_center=float(center[0])
+                        bare_collar_span=span
                         rows,columns=np.ogrid[:person.height,:person.width]
                         # Bare neck/chest is often parsed as background. The
                         # old narrow polygon left skin wedges over a new collar.
@@ -596,10 +664,49 @@ class ClothingMask:
             clothing[repair]=255
         if np.count_nonzero(clothing) < labels.size * .005:
             raise ValueError('Could not identify the clothing to replace. Use a clear front-facing photo.')
+        collar_band=np.zeros(labels.shape,dtype=bool)
+        if (category=='upper' and garment is not None and foreground is not None
+                and landmarks is not None and len(landmarks)==33
+                and all(visible(landmarks[i],.65) for i in (9,10,11,12))):
+            sy=(landmarks[11].y+landmarks[12].y)*person.height/2
+            mouth=(landmarks[9].y+landmarks[10].y)*person.height/2
+            span=np.hypot((landmarks[11].x-landmarks[12].x)*person.width,
+                          (landmarks[11].y-landmarks[12].y)*person.height)
+            if sy>mouth:
+                top=max(sy-span*.12,mouth+(sy-mouth)*.65)
+                center=(landmarks[11].x+landmarks[12].x)*person.width/2
+                rows,columns=np.ogrid[:person.height,:person.width]
+                # A collar may occlude the base of a neck. Freezing every pixel
+                # labelled "face" also freezes an old scoop/V neckline. Retain
+                # the face and upper neck; only this bounded base can change.
+                collar_band=((rows>=top)&(rows<sy+span*.12)
+                    &(np.abs(columns-center)<span*.22)
+                    &np.isin(labels,(0,13,14,15))&(np.asarray(foreground)>.8))
+                clothing[collar_band]=255
         hem_limit=None
+        shirt_hem_overlay=np.zeros(labels.shape,dtype=bool)
         long_overlay=np.zeros(labels.shape,dtype=bool)
         if category=='upper' and upper_length=='long':
             long_overlay,hem_limit=self.long_upper_region(landmarks,person.size,foreground)
+            if (hem_limit is not None and all(visible(landmarks[i],.5) for i in (25,26))):
+                sy=(landmarks[11].y+landmarks[12].y)*person.height/2
+                hy=(landmarks[23].y+landmarks[24].y)*person.height/2
+                torso=hy-sy
+                span=abs(landmarks[11].x-landmarks[12].x)*person.width
+                center=(landmarks[23].x+landmarks[24].x)*person.width/2
+                knees=(landmarks[25].y+landmarks[26].y)*person.height/2
+                rows,columns=np.ogrid[:person.height,:person.width]
+                old_hem=((clothing>0)&(np.asarray(foreground)>.8)
+                         &(np.abs(columns-center)<=span*.6))
+                wide_rows=np.where((old_hem.sum(axis=1)>=span*.35)
+                    &(np.arange(person.height)>hem_limit)
+                    &(np.arange(person.height)<=knees+torso*.35))[0]
+                if wide_rows.size:
+                    # Do not freeze the bottom of an existing kurta just above
+                    # the knee. Replace its observed broad hem as well, while
+                    # leaving narrow trouser/leg fragments below it protected.
+                    hem_limit=int(wide_rows.max())+1
+                    long_overlay |= old_hem&(rows<=hem_limit)
             clothing[long_overlay]=255
             if hem_limit is not None:
                 below=np.arange(person.height)[:,None]>hem_limit
@@ -610,6 +717,22 @@ class ClothingMask:
             hips=(landmarks[23].y+landmarks[24].y)*person.height/2
             torso=hips-shoulders
             if torso>0:
+                fabric=np.isin(labels,(5,6,7,10,11))
+                one_piece=np.count_nonzero(np.isin(labels,(6,10)))
+                if foreground is not None and one_piece>np.count_nonzero(fabric)*.6:
+                    # A high-cut one-piece can expose upper-leg skin inside a
+                    # normal shirt hem. Keeping every leg pixel immutable clips
+                    # the generated shirt back to the old one-piece outline.
+                    # Permit only this narrow, pose-bounded foreground band;
+                    # trousers, lower legs and scene pixels remain protected.
+                    hip_x=(landmarks[23].x+landmarks[24].x)*person.width/2
+                    span=max(abs(landmarks[11].x-landmarks[12].x),
+                             abs(landmarks[23].x-landmarks[24].x))*person.width
+                    rows,columns=np.ogrid[:person.height,:person.width]
+                    shirt_hem_overlay=((rows>=hips-torso*.2)&(rows<=hips+torso*.15)
+                        &(np.abs(columns-hip_x)<=span*.5)
+                        &np.isin(labels,(16,17))&(np.asarray(foreground)>.8))
+                    clothing[shirt_hem_overlay]=255
                 # A short shirt replaces the upper region of a dress/kurta,
                 # leaving its lower portion as the existing bottom layer.
                 rows=np.where(clothing>0)[0]
@@ -634,6 +757,18 @@ class ClothingMask:
             cv2.fillConvexPoly(filled, hull, 255)
             clothing[hem_band] = np.maximum(clothing[hem_band], filled[hem_band])
         mask = cv2.dilate(clothing, kernel)
+        if category=='upper' and foreground is not None:
+            # Small enclosed parser gaps otherwise keep old embroidery as
+            # conditioning and paste it back into the new garment. Repair only
+            # unknown pixels independently identified as person foreground.
+            count,components,stats,_=cv2.connectedComponentsWithStats((mask==0).astype(np.uint8),8)
+            for index in range(1,count):
+                x,y,w,h,area=stats[index]
+                if x==0 or y==0 or x+w==person.width or y+h==person.height:
+                    continue
+                if area<=np.count_nonzero(clothing)*.08:
+                    repair_hole=(components==index)&(labels==0)&(np.asarray(foreground)>.8)
+                    mask[repair_hole]=255
         edge_repair=np.zeros_like(labels,dtype=bool)
         if category == 'overall' and foreground is not None:
             # Human parsing can miss pale fabric at the silhouette. Permit the
@@ -641,6 +776,7 @@ class ClothingMask:
             edge_repair=(mask>0)&(np.asarray(foreground)>.5)&(labels==0)
         # Keep the face, hair and unrelated clothes out of the editable area.
         protected = np.isin(labels, (1, 2, 4, 13, 18, 19))
+        protected[collar_band]=False
         if category=='upper' and landmarks is not None and len(landmarks)==33 and all(visible(landmarks[i],.65) for i in (11,12)):
             # Coarse hair parsing includes a thin fringe of the old shirt.
             # Permit that fringe to change only beside recognised clothing,
@@ -665,6 +801,7 @@ class ClothingMask:
             protected[fringe]=False
         protected[bare_torso & (labels!=13)]=False
         neck=neck_protection(landmarks,person.size,labels)>0
+        neck[collar_band]=False
         if bare_torso.any():
             shoulder_y=(landmarks[11].y+landmarks[12].y)*person.height/2
             shoulder_span=np.hypot((landmarks[11].x-landmarks[12].x)*person.width,
@@ -676,10 +813,10 @@ class ClothingMask:
         if bare_collar_top is not None:
             # Keep the original upper neck/face fixed even after mask dilation.
             rows,columns=np.ogrid[:person.height,:person.width]
-            protected |= (rows<bare_collar_top)&(np.abs(columns-center[0])<span*.32)
+            protected |= (rows<bare_collar_top)&(np.abs(columns-bare_collar_center)<bare_collar_span*.32)
         if category == 'upper':
             protected |= np.isin(labels, (9, 12)) & ~hem_band & ~long_overlay
-            protected |= np.isin(labels, (16, 17)) & ~long_overlay
+            protected |= np.isin(labels, (16, 17)) & ~long_overlay & ~shirt_hem_overlay
             arms = np.isin(labels, (14, 15)) & ~bare_torso
             sleeves = arms & (sleeve_corridor(landmarks,person.size,long_sleeves=long_sleeves)>0)
             cropped_arms=np.zeros(labels.shape,dtype=bool)
@@ -752,10 +889,16 @@ class ClothingMask:
             protected |= (labels==0)&~repair&~edge_repair
         if category in ('lower','overall'):
             foot = foot_protection(landmarks,person.size,labels)>0
-            if category == 'overall':
-                foot &= ~np.isin(labels,(9,12))
+            # A shoe's dilation must not freeze a band of the old trousers.
+            # Keep semantic footwear while allowing recognised pants to change.
+            foot &= ~np.isin(labels,(9,12))
             protected |= foot
         hands = hand_protection(landmarks,person.size,clip_cuff=category=='upper' and long_sleeves)>0
+        if category == 'lower':
+            # A hidden hand in a pocket can still have inferred landmarks.
+            # Its geometric guard must not paste old pocket fabric over the
+            # new trousers. Actual arm/hand labels remain protected above.
+            hands &= ~np.isin(labels,(9,12))
         if category == 'upper':
             # A circular wrist guard also covers the old shirt cuff. Keep
             # actual hands and skin, but let recognised cuff fabric change.

@@ -124,6 +124,74 @@ def model_prediction(path, values, category, retailer, chart):
         return None
 
 
+def chart_choice(values, chart, candidates, fields):
+    """Keep the existing chart decision in one place for sensitivity probes."""
+    girths = [k for k in fields if k not in ('sleeve', 'inseam')]
+    fitting = [s for s in candidates if all(values[k] <= chart[s][k]+.2 for k in girths)]
+    distance = lambda s: sum(((values[k]-chart[s][k])/(1 if k in girths else 2))**2 for k in fields)
+    return min(fitting or candidates, key=lambda s:(distance(s), SIZES.index(s)))
+
+
+def fit_advice(values, chart, available, fields, size):
+    """Explain body-chart differences without calling them garment ease/probability.
+
+    Sensitivity uses explicit hypothetical probes, not a calibrated error model
+    or a guarantee about every point in an interval. Never persists measurements.
+    """
+    candidates = [s for s in SIZES if s in available and s in chart]
+    girths = [k for k in fields if k not in ('sleeve', 'inseam')]
+    dimensions = []
+    for key in fields:
+        gap = round(chart[size][key]-values[key], 2)
+        if key in ('sleeve', 'inseam'):
+            status = 'check_length' if abs(gap)>1 else 'close_to_target'
+        else:
+            status = 'above_target' if gap < -.2 else 'below_target' if gap > 1.2 else 'close_to_target'
+        dimensions.append({'field':key, 'measurement':round(values[key],2),
+                           'chart_target':round(chart[size][key],2),
+                           'target_minus_body':gap, 'status':status})
+    rank = sorted(candidates, key=lambda s:(
+        any(values[k]>chart[s][k]+.2 for k in girths),
+        sum(((values[k]-chart[s][k])/(2 if k in ('sleeve','inseam') else 1))**2 for k in fields),
+        SIZES.index(s)))
+    position = candidates.index(size)
+    neighbors = ([candidates[position-1]] if position else []) + (candidates[position+1:position+2])
+    neighbors += [s for s in rank if s != size and s not in neighbors]
+    alternatives = []
+    for alternative in neighbors[:2]:
+        above = [k for k in girths if values[k]>chart[alternative][k]+.2]
+        alternatives.append({'size':alternative, 'above_target_fields':above,
+                             'length_check_fields':[k for k in fields if k in ('sleeve','inseam') and abs(values[k]-chart[alternative][k])>1],
+                             'chart_targets':{k:round(chart[alternative][k],2) for k in fields}})
+    baseline = chart_choice(values, chart, candidates, fields)
+    probes = []
+    for changed in [[k] for k in fields] + [list(fields)]:
+        for offset in (-.5, .5):
+            varied = dict(values)
+            for key in changed:
+                varied[key] = min(LIMITS[key][1], max(LIMITS[key][0], values[key]+offset))
+            probes.append({'fields':changed, 'offset_inches':offset,
+                           'chart_size':chart_choice(varied, chart, candidates, fields)})
+    checked_sizes = [s for s in SIZES if s in {baseline, *(p['chart_size'] for p in probes)}]
+    changing_fields = [k for k in fields if any(p['fields']==[k] and p['chart_size']!=baseline for p in probes)]
+    above = [d['field'] for d in dimensions if d['status']=='above_target']
+    below = [d['field'] for d in dimensions if d['status']=='below_target']
+    if above:
+        reason = 'Closest available chart option; some body measurements exceed its targets. Ask the retailer before ordering.'
+    elif below:
+        reason = 'This available size accommodates the checked body dimensions, but some chart targets are larger than your measurements.'
+    else:
+        reason = 'This available size closely matches the checked body-chart targets.'
+    if any(d['status']=='check_length' for d in dimensions):
+        reason += ' Sleeve or inseam length needs a separate check.'
+    return {'reason':reason, 'dimensions':dimensions, 'alternatives':alternatives,
+            'basis':'Retailer body-chart targets; differences are not finished-garment ease or a fit probability.',
+            'sensitivity':{'offset_inches':.5, 'baseline_chart_size':baseline,
+                           'sizes_seen':checked_sizes, 'changes_in_probes':len(checked_sizes)>1,
+                           'remeasure_fields':changing_fields, 'probe_count':len(probes),
+                           'scope':'Each measurement +/-0.5 inches separately and all together, clipped to accepted input limits. Chart-only probes, not exhaustive uncertainty or physical-fit validation.'}}
+
+
 def recommend(values, chart, available, model_path=None, category='overall', retailer=None):
     fields = chart_fields(chart, category)
     candidates = [s for s in SIZES if s in available and s in chart]
@@ -131,8 +199,7 @@ def recommend(values, chart, available, model_path=None, category='overall', ret
     # Circumferences constrain fit. Lengths help choose between accommodating sizes.
     girths = [k for k in fields if k not in ('sleeve','inseam')]
     fitting = [s for s in candidates if all(values[k] <= chart[s][k]+.2 for k in girths)]
-    distance = lambda s: sum(((values[k]-chart[s][k])/(1 if k in girths else 2))**2 for k in fields)
-    size = min(fitting or candidates, key=lambda s:(distance(s), SIZES.index(s)))
+    size = chart_choice(values, chart, candidates, fields)
     prediction = model_prediction(model_path, values, category, retailer, chart)
     confidence = None
     method = 'Category body-chart estimate'
@@ -149,4 +216,4 @@ def recommend(values, chart, available, model_path=None, category='overall', ret
     if outside: notes += ' No close available chart match; ask the retailer before ordering.'
     if any(abs(deltas[k])>1 for k in fields if k in ('inseam','sleeve')): notes += ' Check sleeve/inseam length or alterations separately.'
     # Old uncalibrated .joblib files must not silently produce fit confidence.
-    return {'size':size,'fit':fit,'confidence':confidence,'confidence_label':'Calibrated size-label model support' if confidence is not None else 'Fitting confidence unavailable','fit_basis':'Chart-estimated','method':method,'category':category,'units':'in','fields':fields,'out_of_range':outside,'notes':notes,'comparisons':[{'size':s,**{k:round(chart[s][k],2) for k in fields},'available':s in available} for s in SIZES if s in chart],'deltas':deltas}
+    return {'size':size,'fit':fit,'confidence':confidence,'confidence_label':'Calibrated size-label model support' if confidence is not None else 'Fitting confidence unavailable','fit_basis':'Chart-estimated','method':method,'category':category,'units':'in','fields':fields,'out_of_range':outside,'notes':notes,'comparisons':[{'size':s,**{k:round(chart[s][k],2) for k in fields},'available':s in available} for s in SIZES if s in chart],'deltas':deltas,'advice':fit_advice(values,chart,available,fields,size)}

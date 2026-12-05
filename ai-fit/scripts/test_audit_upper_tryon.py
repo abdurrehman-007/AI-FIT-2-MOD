@@ -32,6 +32,21 @@ class AuditTests(unittest.TestCase):
         self.assertEqual({photo for photo,product in pairs[:7]},set(photos))
         self.assertEqual({product for photo,product in pairs[:7]},set(products))
 
+    def test_removed_inactive_and_other_store_inventory_is_excluded(self):
+        rows=[{'id':'keep','active':True,'category':'upper','store':'chosen'},
+              {'id':'removed','active':False,'category':'upper','store':'chosen'},
+              {'id':'other','active':True,'category':'upper','store':'other'},
+              {'id':'bottom','active':True,'category':'lower','store':'chosen'},
+              {'id':'missing-flag','category':'upper','store':'chosen'}]
+        self.assertEqual([p['id'] for p in audit.active_upper_inventory(rows,'chosen')],['keep'])
+        self.assertEqual([p['id'] for p in audit.active_upper_inventory(rows)],['keep','other'])
+
+    def test_preflight_reuse_requires_complete_same_version(self):
+        for cached in ({'complete':False,'source_version':'v1'},{'complete':True,'source_version':'old'}):
+            with self.assertRaises(ValueError):audit.reusable_preflight(cached,'v1')
+        photos,products=audit.reusable_preflight({'complete':True,'source_version':'v1','photos':[{'name':'a'}],'products':[{'id':'b'}]},'v1')
+        self.assertEqual(set(photos),{'a'});self.assertEqual(set(products),{'b'})
+
     def test_different_loaded_service_is_refused_before_inference(self):
         opener=Mock();opener.open.return_value=io.BytesIO(b'{"ready":true,"source_fingerprint":"old"}')
         with self.assertRaisesRegex(RuntimeError,'fingerprint differs'):
@@ -46,6 +61,19 @@ class AuditTests(unittest.TestCase):
         self.assertNotEqual(standard,audit.pair_id(photo,product,'v1'))
         payload,_=audit.encode_request(photo,product)
         self.assertIn(b'name="upper_length"\r\n\r\nlong\r\n',payload)
+
+    def test_reference_view_and_engine_probes_have_separate_identity(self):
+        m=self.manifest('ready');photo=m['photos'][0];product=m['products'][0]
+        baseline=audit.pair_id(photo,product,'v1')
+        product['engine']='fashn';self.assertNotEqual(audit.pair_id(photo,product,'v1'),baseline)
+        product['reference_view']='back';payload,_=audit.encode_request(photo,product)
+        self.assertIn(b'name="reference_view"\r\n\r\nback\r\n',payload)
+        self.assertIn(b'name="engine"\r\n\r\nfashn\r\n',payload)
+        previous=audit.pair_id(photo,product,'v1');product.update(sleeve_length='long',surface='patterned')
+        self.assertNotEqual(audit.pair_id(photo,product,'v1'),previous)
+        payload,_=audit.encode_request(photo,product)
+        self.assertIn(b'name="sleeve_length"\r\n\r\nlong\r\n',payload)
+        self.assertIn(b'name="surface"\r\n\r\npatterned\r\n',payload)
 
     def manifest(self, status='input_rejected'):
         photo = self.root/'source.png';photo.write_bytes(b'source')

@@ -233,6 +233,18 @@ def project_edit_mask(mask,box,protected,size):
     return full
 
 
+def audit_stage(image, stage, attempt=1):
+    """Keep opt-in, authenticated audit intermediates off public routes."""
+    case=request.headers.get('X-AIFIT-Audit-Case','')
+    if (request.form.get('audit_debug')!='1' or not re.fullmatch(r'[0-9a-f]{24}',case)
+            or not secrets.compare_digest(request.headers.get('Authorization',''),'Bearer '+KEY)):
+        return
+    folder=ROOT/'instance/upper-audit-stages'/case
+    folder.mkdir(parents=True,exist_ok=True)
+    if callable(image):image=image()
+    image.save(folder/f'{attempt}-{stage}.png')
+
+
 def preview_foreground(output):
     try:
         return preprocessor.validate_person(output,'upper',include_foreground=True)[1]
@@ -321,7 +333,7 @@ def health():
         pose_validation=preprocessor is not None,
         pose_preservation="landmark-protected inpainting and output check",
         garment_segmentation=preprocessor is not None,
-        preprocessing_version='upper-repair-v40',
+        preprocessing_version='upper-repair-v51',
         attention=attention_stats(),
         speed_profile=os.environ.get('AIFIT_SPEED_PROFILE','balanced'),
         cached_backend=cached_renderer[0] if cached_renderer is not None else None,
@@ -356,6 +368,11 @@ def infer():
     upper_length=request.form.get('upper_length','standard')
     if upper_length not in ('standard','long'):
         return jsonify(error='Invalid upper garment length'),400
+    if request.form.get('reference_view','front')!='front':
+        return jsonify(error='Front-view garment reference required for front-facing try-on.'),400
+    sleeve_length=request.form.get('sleeve_length','auto');reference_surface=request.form.get('surface','auto')
+    if sleeve_length not in ('auto','short','long') or reference_surface not in ('auto','plain','patterned'):
+        return jsonify(error='Invalid garment sleeve or pattern attribute.'),400
     progress_key=request.headers.get('X-AIFIT-Request-ID')
     if progress_key is not None and not re.fullmatch(r'[0-9a-f]{32}',progress_key):
         return jsonify(error='Invalid request identifier'),400
@@ -390,6 +407,9 @@ def infer():
             clean_garment = preprocessor.clean_garment(images[1])
             if preprocessor.garment_has_person(clean_garment):
                 clean_garment = clothing_mask.garment_only(clean_garment, category)
+            if category=='upper' and sleeve_length!='auto':
+                clean_garment.info.update(long_sleeves=sleeve_length=='long',short_sleeve_caps=sleeve_length=='short')
+            if reference_surface!='auto':clean_garment.info['plain_surface']=reference_surface=='plain'
             if backend_name in ('fashn','deco','catvton'):
                 timings['input']=round(time.monotonic()-phase_started,3)
                 phase_started=time.monotonic()
@@ -409,10 +429,14 @@ def infer():
             return jsonify(error=str(error)), 422
         garment = ImageOps.pad(clean_garment, infer_size, method=Image.Resampling.LANCZOS, color='white')
         full_mask=project_edit_mask(mask,crop_box,protected,images[0].size)
+        audit_stage(full_mask,'mask')
+        audit_stage(protected,'protected')
         refinement_used=False
         fashn=backend_name=='fashn'
         short_source=category=='upper' and clothing_mask.short_source_upper(images[0],landmarks,clean_garment) is True
-        masked_first=category=='upper' and fashn and (upper_length=='long' or clothing_mask.has_layered_upper(images[0]) is True)
+        masked_first=category=='upper' and fashn and (upper_length=='long' or clothing_mask.has_layered_upper(images[0]) is True or clothing_mask.prefer_masked_short_upper(images[0],clean_garment) is True)
+        # Tops conditioning shortened long coats in live v48 validation. Keep
+        # the established long-garment path and validate/restore lower layers.
         model_category='overall' if category=='upper' and upper_length=='long' else category
         use_deco_retry=False
         for attempt,seed in enumerate(((42,73) if masked_first else (73,42)) if fashn else (42,73),1):
@@ -440,7 +464,9 @@ def infer():
                 timings['generation']=round(timings.get('generation',0)+time.monotonic()-phase_started,3)
             if getattr(pipeline, 'last_safety_blocked', False):
                 raise OutputBlocked('The generated image could not be returned. Try a different photo or garment.')
+            audit_stage(lambda:restore_crop(output,images[0],Image.new('L',mask.size,255),crop_box),'raw',attempt)
             output = restore_crop(output, images[0], mask, crop_box, protected=protected)
+            audit_stage(output,'composite',attempt)
             progress.update(progress_key,'checking',84 if attempt==1 else 95,remaining=8)
             independent_clothing=None
             try:
@@ -448,6 +474,7 @@ def infer():
                     aligned = preprocessor.align_upper_shoulders(landmarks, output,neck_anchor=neck_anchor)
                     output = restore_crop(aligned.crop(crop_box), images[0], mask,
                                           crop_box, protected=protected)
+                    audit_stage(output,'aligned',attempt)
                     output = clothing_mask.restore_exposed_skin(images[0], output,edit_mask=full_mask,garment=clean_garment)
                     output = clothing_mask.restore_plain_surface(output,clean_garment,edit_mask=full_mask,landmarks=landmarks)
                     if upper_length=='long':
@@ -457,12 +484,13 @@ def infer():
                             confirmed_lower=np.isin(parsed,(6,14,15)) if parsed is not None else None)
                     output_foreground=preview_foreground(output)
                     output = clothing_mask.restore_background_edges(images[0],output,foreground,full_mask,preview_foreground=output_foreground)
-                preprocessor.check_output_pose(landmarks, output, category, original_foreground=foreground,neck_anchor=neck_anchor)
+                preprocessor.check_output_pose(landmarks, output, category, original_foreground=foreground,neck_anchor=neck_anchor,source_image=images[0])
                 if category == 'upper':
                     coverage=clothing_mask.check_sleeve_coverage(output,landmarks,clean_garment,source=images[0],edit_mask=full_mask)
                     if coverage.get('passed') is False and not refinement_used:
                         repair=clothing_mask.prepare_sleeve_refinement(output,landmarks,
-                            coverage.get('short_arms',[])+coverage.get('long_arms',[]),infer_size,full_mask,protected)
+                            coverage.get('short_arms',[])+coverage.get('long_arms',[])+coverage.get('cap_arms',[]),infer_size,full_mask,protected,
+                            short_caps=coverage.get('cap_arms',[]))
                         if repair is not None:
                             progress.update(progress_key,'refining',88,remaining=(20 if fashn else 35)*(1.6 if fashn else .45)+8)
                             refinement_used=True
@@ -488,7 +516,7 @@ def infer():
                                     confirmed_lower=np.isin(parsed,(6,14,15)) if parsed is not None else None)
                             output_foreground=preview_foreground(output)
                             output=clothing_mask.restore_background_edges(images[0],output,foreground,full_mask,preview_foreground=output_foreground)
-                            preprocessor.check_output_pose(landmarks,output,category,original_foreground=foreground,neck_anchor=neck_anchor)
+                            preprocessor.check_output_pose(landmarks,output,category,original_foreground=foreground,neck_anchor=neck_anchor,source_image=images[0])
                             coverage=clothing_mask.check_sleeve_coverage(output,landmarks,clean_garment,source=images[0],edit_mask=full_mask)
                     if coverage.get('passed') is False:
                         raise SleeveRejected('The preview changed the sleeve length. This result was not saved. Try a different garment photo or a clearer view of your arms.')

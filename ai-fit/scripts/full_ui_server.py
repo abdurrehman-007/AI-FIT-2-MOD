@@ -13,5 +13,5 @@ with tempfile.TemporaryDirectory(prefix='aifit-full-ui-') as folder:
     def image_fixture():return send_file(io.BytesIO(fixture),mimetype='image/jpeg')
     response=Mock(content=fixture,status_code=200,headers={'Content-Type':'image/jpeg'})
     response.raise_for_status.return_value=None
-    with patch('requests.post',return_value=response):
+    with patch('requests.post',return_value=response),patch('requests.get',return_value=Mock(status_code=404)):
         app.run(host='127.0.0.1',port=5013,use_reloader=False)

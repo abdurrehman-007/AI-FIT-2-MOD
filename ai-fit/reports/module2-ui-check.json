@@ -2,7 +2,8 @@
   "status": "passed",
   "categories": [
     "upper",
-    "lower"
+    "lower",
+    "overall"
   ],
   "mobile_width": 390,
   "chart_edit_persisted": true,

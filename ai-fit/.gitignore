@@ -12,3 +12,6 @@ __pycache__/
 .env
 models/*.joblib
 *.service-account.json
+/work/vercel-deploy-tools/
+/work/deployment-tools/
+/deploy/vercel-frontend/

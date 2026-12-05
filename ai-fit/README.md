@@ -1,5 +1,39 @@
 ## Local upper try-on repair - 19 November 2026
 
+## Current source snapshot - 5 December 2026
+
+The current Flask application and dual-model GPU service are in ``.
+This update includes the Warm Editorial theme, account-private generated-look
+history with reuse as the next photo, asynchronous generation/progress,
+inventory reference attributes, sizing/chart updates and mask/pose repairs.
+
+Live website: https://ai-fit-2-mod.vercel.app
+
+On the configured Windows laptop, run `../START-AI-FIT-LIVE.bat` from the repository
+root to start/reuse the model service, website, public API and fixed ngrok
+endpoint. The assigned backend address survives an agent restart. Laptop power,
+internet and ngrok Free quotas still determine availability.
+See `AI-FIT_LIVE_LINK.txt` and `gpu_service/LOCAL_MODELS.md`.
+
+This repository contains source, public reference datasets and verification
+reports. Account databases, uploaded/generated personal photos, ngrok/GPU
+credentials, installed environments and model weights remain local.
+A fresh clone requires the documented dependencies and model setup;
+`.gpu-runtime` is not included. For a new ngrok account, use its assigned domain
+in `scripts/run_live.py`, then rebuild/deploy the proxy package.
+Download the official client from https://ngrok.com/download/windows to
+`work/deployment-tools/ngrok/ngrok.exe`, then run
+`scripts/configure_ngrok_window.py` with the configured Python environment.
+
+History appears below Your photo. Use as photo reuses a saved result without
+extending its original 24-hour expiry. Existing inventory filters and in-store
+access controls remain available.
+
+Selected-case visual reports still contain unresolved edge cases. Test counts
+and HTTP generation success are not universal model accuracy. This source
+snapshot is not a bundled clean-machine GPU installer or private-data backup.
+
+
 The local GPU service can select the pinned FASHN backend with sequential guidance and CPU preprocessing on the 6 GB GPU. See [local engine setup](gpu_service/LOCAL_MODELS.md). Full photo-by-inventory testing is checkpointed while targeted repairs are verified. Earlier dated notes describe their respective runtime snapshots.
 
 ## Development resumed - 29 September 2026

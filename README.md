@@ -1,31 +1,38 @@
-# AI-FIT (2-MOD)
-
-Current source snapshot: 20 November 2026. The active application is in `ai-fit/`.
-It uses FASHN VTON 1.5 and DeCo-VTON with automatic renderer selection,
-source protection, quality validation and a processing timeline with estimated
-progress and remaining time. Balanced quality is the default; generation time
-depends on the input, selected renderer, loading and additional quality checks.
-
-On the already-configured Windows computer, run `Open-AI-FIT.cmd` from this
-repository's root and open http://127.0.0.1:5050/.
-
-For a fresh machine, install the application dependencies, CUDA-compatible
-PyTorch, preprocessing assets and the separately downloaded model weights.
-See [local model setup](ai-fit/gpu_service/LOCAL_MODELS.md),
-[application setup](ai-fit/README.md), and
-[timeline and measured latency](ai-fit/reports/PROCESSING_TIMELINE_2026-11-20.md).
-The launcher uses the configured `.gpu-runtime` environment and does not itself
-install the large GPU dependencies or weights.
-
-This repository contains project source, tests, schema, public data references,
-configuration examples and reports. It excludes credentials, private user
-photos, local inventory/accounts/databases, installed environments and model
-weights. Those remain local; this is a code backup, not a private-data backup.
-Older root-level modules and dated notes below are retained for compatibility.
-
----
-
 # AI-FIT
+
+## Current source snapshot - 5 December 2026
+
+The current Flask application and dual-model GPU service are in `ai-fit/`.
+This update includes the Warm Editorial theme, account-private generated-look
+history with reuse as the next photo, asynchronous generation/progress,
+inventory reference attributes, sizing/chart updates and mask/pose repairs.
+
+Live website: https://ai-fit-2-mod.vercel.app
+
+On the configured Windows laptop, run `START-AI-FIT-LIVE.bat` from the repository
+root to start/reuse the model service, website, public API and fixed ngrok
+endpoint. The assigned backend address survives an agent restart. Laptop power,
+internet and ngrok Free quotas still determine availability.
+See `ai-fit/AI-FIT_LIVE_LINK.txt` and `ai-fit/gpu_service/LOCAL_MODELS.md`.
+
+This repository contains source, public reference datasets and verification
+reports. Account databases, uploaded/generated personal photos, ngrok/GPU
+credentials, installed environments and model weights remain local.
+A fresh clone requires the documented dependencies and model setup;
+`.gpu-runtime` is not included. For a new ngrok account, use its assigned domain
+in `ai-fit/scripts/run_live.py`, then rebuild/deploy the proxy package.
+Download the official client from https://ngrok.com/download/windows to
+`ai-fit/work/deployment-tools/ngrok/ngrok.exe`, then run
+`ai-fit/scripts/configure_ngrok_window.py` with the configured Python environment.
+
+History appears below Your photo. Use as photo reuses a saved result without
+extending its original 24-hour expiry. Existing inventory filters and in-store
+access controls remain available.
+
+Selected-case visual reports still contain unresolved edge cases. Test counts
+and HTTP generation success are not universal model accuracy. This source
+snapshot is not a bundled clean-machine GPU installer or private-data backup.
+
 
 The current application is in ai-fit/. Run Open-AI-FIT.cmd on the configured Windows computer and open http://127.0.0.1:5050. See [the application README](ai-fit/README.md) for setup and configuration.
 
