@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-05",
+  "scope": "Test Male 18 - Chinos: large white pocket panels and false white ankle cuffs",
+  "version": "upper-repair-v53",
+  "source_fingerprint": "68ecd149a680e1c7fa06a63ee31f8ec454f85479fbb915c9cd2545bc1098cfd5",
+  "cause": "DeCo reproduced the artifact in raw rendering; a narrow mislabelled skin/shoe fringe also retained source fabric at boundaries.",
+  "changes": [
+    "Route the reviewed chinos reference to FASHN in Auto mode; keep explicit selections and DeCo-only fallback.",
+    "Permit a narrow cloth-colour boundary repair with strong contrast evidence; preserve ambiguous skin/footwear and exclude top, face, bare-leg and background labels."
+  ],
+  "gpu_tests": [
+    {
+      "case": "reported",
+      "seconds": 48.56,
+      "engine": "fashn",
+      "attempts": 1,
+      "visual_review": "Large white pocket panels and false white cuffs absent; assistant reviewed, team approval pending."
+    },
+    {
+      "case": "white-pants-original",
+      "seconds": 49.19,
+      "engine": "fashn",
+      "attempts": 1,
+      "visual_review": "Large white pocket panels and false white cuffs absent; assistant reviewed, team approval pending."
+    },
+    {
+      "case": "dark-pants-female",
+      "seconds": 47.08,
+      "engine": "fashn",
+      "attempts": 1,
+      "visual_review": "Large white pocket panels and false white cuffs absent; assistant reviewed, team approval pending."
+    }
+  ],
+  "software_tests": {
+    "passed": 157,
+    "failed": 0
+  },
+  "ready": true,
+  "busy": false,
+  "limitations": [
+    "Three scoped chinos/source combinations, not all inventory or all possible photos.",
+    "Fine boundary blending and small pre-existing generated hand details remain visible at close zoom; no perfect-image claim.",
+    "No independent human acceptance score or model accuracy percentage derived from these checks."
+  ],
+  "private_evidence": "instance/bottom-pocket-2026-12-05/final",
+  "frontend_redeploy_required": false
+}

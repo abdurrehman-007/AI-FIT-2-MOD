@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "real_gpu": true,
+  "cancelled_at_percent": 23,
+  "cancel_confirmation_seconds": 1.2,
+  "recovery_generation_seconds": 48.17,
+  "logout_removed_source_and_result": true,
+  "inventory_preserved": true
+}

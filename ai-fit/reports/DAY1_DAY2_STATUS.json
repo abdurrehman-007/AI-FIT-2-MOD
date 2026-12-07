@@ -1,0 +1,106 @@
+{
+  "date": "2026-12-05",
+  "scope": "Day 1 / Day 2 selected-demo validation; not universal model readiness",
+  "technical_validation_complete": true,
+  "fully_complete": false,
+  "remaining_gate": "Actual team visual approval of the six shortlisted app-flow outputs",
+  "day1": {
+    "top_cases_retested": 20,
+    "all_case_verdicts_recorded": true,
+    "app_demo_tops": [
+      "app-green",
+      "app-blue",
+      "app-cocoa"
+    ],
+    "sizing_and_analytics_verified": true
+  },
+  "day2": {
+    "raw_lower_cases_including_invalid_crop": 5,
+    "app_demo_bottoms": [
+      "app-brown-pants",
+      "app-sweatpants",
+      "app-fresh-jeans"
+    ],
+    "input_guard_verified": true,
+    "sizing_and_analytics_verified": true,
+    "generated_input_chain": "Functional byte-exact reuse and generation verified; excluded from clean demo because shirt hem/cuff drift remains."
+  },
+  "checks": {
+    "app_sizing_analytics_access": 79,
+    "gpu_service": 154,
+    "audit_startup_deployment_helpers": 18,
+    "total_unit_checks": 251,
+    "all_module_browser_flow": "passed; GPU mocked",
+    "delayed_history_logout_browser": "passed",
+    "real_gpu_app_flows": 7,
+    "raw_cases": 25,
+    "raw_generated_outputs": 18,
+    "raw_rejections_including_two_expected_guards": 7
+  },
+  "selected_app_runtimes_seconds": {
+    "app-green": 34.61,
+    "app-blue": 35.56,
+    "app-cocoa": 34.78,
+    "app-brown-pants": 49.86,
+    "app-sweatpants": 45.7,
+    "app-fresh-jeans": 45.67
+  },
+  "live_site": "https://ai-fit-2-mod.vercel.app",
+  "gpu_version": "upper-repair-v52",
+  "audit_fingerprint": "469f9dd48d6a8c05141b2ff9204203a59ee5d54c11b4819e435e9dcbfbe3c82e",
+  "reports": {
+    "all_cases": "D:/ai-fit/Day1-Day2_Review.html",
+    "app_shortlist": "D:/ai-fit/Day1-Day2_App_Review.html"
+  },
+  "quality_limit": "Unresolved hoodie/coat/kimono-cuff/closure/one-piece-source and chained-hem cases remain explicitly excluded; no all-photo perfection or model accuracy percentage is asserted.",
+  "latest_selected_case_recheck": {
+    "date": "2026-12-06",
+    "source_version": "d333c76b05c1f6be185b816f2390b1e39e6a8f3f6429a0ef73895a57708db12a",
+    "cases": [
+      {
+        "tag": "app-green",
+        "category": "upper",
+        "product": "Forest Green Twill Shirt",
+        "status": "complete",
+        "seconds": 124.62
+      },
+      {
+        "tag": "app-blue",
+        "category": "upper",
+        "product": "blue shirt",
+        "status": "complete",
+        "seconds": 129.55
+      },
+      {
+        "tag": "app-cocoa",
+        "category": "upper",
+        "product": "Cocoa Twill Button-Down Shirt",
+        "status": "complete",
+        "seconds": 115.42
+      },
+      {
+        "tag": "app-brown-pants",
+        "category": "lower",
+        "product": "Test Male 01 - Dress Pants",
+        "status": "complete",
+        "seconds": 73.83
+      },
+      {
+        "tag": "app-sweatpants",
+        "category": "lower",
+        "product": "Test Female 21 - Women'S Sweatpants",
+        "status": "complete",
+        "seconds": 61.12
+      },
+      {
+        "tag": "app-fresh-jeans",
+        "category": "lower",
+        "product": "Test Male 02 - Jeans",
+        "status": "complete",
+        "seconds": 60.94
+      }
+    ],
+    "scope": "Six selected source/reference pairs on current v58, isolated app DB; not all-photo coverage. End-to-end times include shared GPU waiting.",
+    "team_visual_approval": false
+  }
+}

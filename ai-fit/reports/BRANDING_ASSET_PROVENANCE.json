@@ -1,0 +1,8 @@
+{
+  "hero": "static/assets/aifit-fitting-studio-hero.webp",
+  "method": "Built-in image_gen; synthetic adult fashion studio concept, not real try-on output",
+  "source": "exec-41e212d9-9d99-4ea3-96a5-8a720bd9b311.png",
+  "prompt_summary": "Warm ivory/terracotta fitting studio, adult male and female fashion models, mirror and garment rail, negative space on left, no rendered text",
+  "logo": "static/assets/aifit-logo.svg",
+  "logo_method": "Editable SVG hanger/spark and AI-FIT wordmark, matched to existing theme"
+}

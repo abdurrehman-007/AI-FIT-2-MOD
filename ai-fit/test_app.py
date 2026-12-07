@@ -16,6 +16,51 @@ def jpeg():
 
 
 class ApplicationTests(unittest.TestCase):
+    def test_generation_status_distinguishes_switching_from_offline(self):
+        self.app.config['CATVTON_URL']='http://gpu.test'
+        for status, payload, expected in [
+            (200, {'ready':True}, True),
+            (503, {'busy':True,'cancellation_supported':True}, True),
+            (503, {'busy':False,'cancellation_supported':True}, False),
+            (503, {'busy':True}, False),
+            (200, {}, False),
+        ]:
+            upstream=Mock(status_code=status)
+            upstream.json.return_value=payload
+            with patch('requests.get',return_value=upstream):
+                result=self.client.get('/api/generation-status')
+            self.assertEqual(result.json,{'ready':expected})
+            self.assertEqual(result.headers['Cache-Control'],'no-store')
+
+    def test_upper_and_lower_actions_reconcile_history_and_analytics_without_failed_output(self):
+        import requests
+        st,upper=self.product();garment=self.upload('garment').json;person=self.upload().json
+        upper['image']=garment['id'];self.app.store.put('products',upper['id'],upper)
+        lower={**upper,'id':upper['id']+'-lower','category':'lower','name':'Fixture trousers'}
+        self.app.store.put('products',lower['id'],lower)
+        self.app.config['CATVTON_URL']='http://gpu.test'
+        response=Mock(content=jpeg().getvalue(),status_code=200,headers={});response.raise_for_status.return_value=None
+        with patch('requests.post',side_effect=[response,response,requests.RequestException('Fixture failure')]):
+            for product in (upper,lower):
+                result=self.post('/tryon',{'photo':person['id'],'product':product['id']})
+                self.assertEqual(result.status_code,200)
+            failed=self.post('/tryon',{'photo':person['id'],'product':lower['id']})
+            self.assertEqual(failed.status_code,502)
+        analytics=self.client.get('/api/analytics').json
+        self.assertEqual(analytics['tryons'],2);self.assertEqual(analytics['failed'],1)
+        self.assertEqual(analytics['category_interest'],{'upper':1,'lower':1})
+        self.assertEqual(analytics['category_popularity']['upper'],{upper['id']:1})
+        self.assertEqual(analytics['category_popularity']['lower'],{lower['id']:1})
+        self.assertEqual(len(self.client.get('/api/tryon-history').json['history']),2)
+
+    def test_read_only_history_cannot_reissue_an_authenticated_cookie_after_logout(self):
+        self.register()
+        response=self.client.get('/api/tryon-history')
+        self.assertEqual(response.status_code,200)
+        self.assertTrue('Set-Cookie' not in response.headers, 'Read-only history must not refresh an authenticated session cookie.')
+        self.assertEqual(self.post('/auth/logout',{}).status_code,200)
+        self.assertIsNone(self.client.get('/api/bootstrap').json['user'])
+
     def test_progress_ownership_completion_and_duplicate_submission(self):
         st,p=self.product();g=self.upload('garment').json;person=self.upload().json
         p['image']=g['id'];self.app.store.put('products',p['id'],p)
@@ -69,7 +114,7 @@ class ApplicationTests(unittest.TestCase):
 
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
-        self.app=create_app({'TESTING':True,'DATA_DIR':self.tmp.name,'MODEL_PATH':self.tmp.name+'/none','CATVTON_URL':'','AUTH_BACKEND':'local','STORAGE_BACKEND':'sqlite'})
+        self.app=create_app({'TESTING':True,'DATA_DIR':self.tmp.name,'MODEL_PATH':self.tmp.name+'/none','CATVTON_URL':'','AUTH_BACKEND':'local','STORAGE_BACKEND':'sqlite','PUBLIC_SHARE_URL':'https://mobile.example.com'})
         self.client=self.app.test_client()
         self.token=self.client.get('/api/bootstrap').json['csrf']
 
@@ -313,6 +358,28 @@ class ApplicationTests(unittest.TestCase):
         r=self.client.post('/api/inventory/import',data={'file':(io.BytesIO(csv.encode()),'items.csv')},headers={'X-CSRF-Token':token})
         self.assertEqual(r.status_code,200,r.json)
         self.assertEqual(self.app.store.get('products',p['id'])['sleeve_length'],'short')
+
+    def test_full_outfit_sleeve_override_survives_edits_import_and_reaches_gpu(self):
+        st,p=self.product();p['image']=self.upload('garment').json['id']
+        p.update(category='overall',sleeve_length='long')
+        response=self.post('/products',p);self.assertEqual(response.status_code,200)
+        for value in ('sometimes',True):
+            self.assertEqual(self.post('/products',{**p,'sleeve_length':value}).status_code,400)
+        without_override={k:v for k,v in p.items() if k!='sleeve_length'}
+        self.assertEqual(self.post('/products',without_override).status_code,200)
+        self.assertEqual(self.app.store.get('products',p['id'])['sleeve_length'],'long')
+        csrf=self.client.get('/api/bootstrap').json['csrf']
+        csv='sku,name,category,price,stock,sizes\n'+p['sku']+',Full outfit,overall,1000,3,S|M\n'
+        response=self.client.post('/api/inventory/import',data={'file':(io.BytesIO(csv.encode()),'items.csv')},headers={'X-CSRF-Token':csrf})
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(self.app.store.get('products',p['id'])['sleeve_length'],'long')
+        photo=self.upload().json;self.app.config['CATVTON_URL']='http://gpu.test'
+        result=Mock(content=jpeg().getvalue(),status_code=200,headers={});result.raise_for_status.return_value=None
+        with patch('requests.post',return_value=result) as infer:
+            response=self.post('/tryon',{'photo':photo['id'],'product':p['id']})
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(infer.call_args.kwargs['data']['category'],'overall')
+        self.assertEqual(infer.call_args.kwargs['data']['sleeve_length'],'long')
 
     def test_generated_history_reuses_exact_result_as_next_model_input(self):
         st,p=self.product();p['image']=self.upload('garment').json['id'];self.app.store.put('products',p['id'],p)

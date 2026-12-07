@@ -1,0 +1,41 @@
+{
+  "status": "passed",
+  "public_site": "https://ai-fit-2-mod.vercel.app",
+  "deployment": "dpl_AoBaEFJfoHDEVuEeSWtS3uYWuN22",
+  "physical_phone_test": {
+    "status": "passed",
+    "reported_by": "user",
+    "network": "mobile data with Wi-Fi off",
+    "outcome": "ABDUR REHMAN store opened"
+  },
+  "verification": {
+    "app_tests_passed": 86,
+    "script_tests_passed": 21,
+    "public_qr_endpoints_verified": [
+      "local5050",
+      "public5051",
+      "vercel"
+    ],
+    "isolated_phone_and_tablet_flows": "passed; mocked GPU",
+    "real_public_mobile_and_tablet_browser_pages": "passed",
+    "physical_tablet_test": "not confirmed"
+  },
+  "qr_file": "D:/ai-fit/AI-FIT-Mobile-QR.png",
+  "startup": "Open-AI-FIT.cmd or START-AI-FIT-LIVE.bat; configured run_local.py also starts public services",
+  "requirement": "Laptop, backend, tunnel and internet must remain online for API access; GPU must be running for generation.",
+  "old_qr": "Replace old localhost/LAN QR with exported public HTTPS QR.",
+  "live_evidence": "instance/mobile-qr-live-check.json",
+  "browser_evidence": "reports/mobile-qr-browser-live.json",
+  "physical_device_workflow": {
+    "status": "passed",
+    "reported_by": "user",
+    "reported_date": "2026-12-06",
+    "devices": [
+      "physical phone",
+      "shared kiosk"
+    ],
+    "scope": "Login, photo upload, generated result, history and sign out",
+    "exact_user_confirmation": "Phone aur shared kiosk dono par pass hua",
+    "independent_physical_cross_account_privacy_attestation": "not explicitly supplied; automated isolated browser handover was verified separately"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "hover_without_selection": true,
+  "search": true,
+  "size_advice": true,
+  "all_four_rankings_limited_to_ten": true,
+  "customer_activity_private": true,
+  "login_record": true,
+  "pagination": true,
+  "inventory_scrolled": true
+}

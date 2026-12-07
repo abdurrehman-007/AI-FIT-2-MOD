@@ -28,10 +28,12 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from flask import Flask, request, jsonify, send_file, g
 from huggingface_hub import snapshot_download
 from clothing_mask import ClothingMask, restore_crop
+from bottom_shade import restore_bottom_shade
+from sleeve_surface import contrasting_sleeves
 from preprocessing import PhotoPreprocessor, InputRejected, SleeveRejected, LengthRejected
 from pose_geometry import cropped_upper
 from runtime_fingerprint import code_fingerprint, runtime_fingerprint
-from progress import Progress
+from progress import Progress, GenerationCancelled
 from fast_attention import attention_stats
 
 LOADED_CODE_FINGERPRINT=code_fingerprint(ROOT)
@@ -124,15 +126,15 @@ def garment_signature(image):
 
 
 def preferred_engine(image, default):
-    path=ROOT/'instance/garment-backends.json'
-    if not path.is_file():return default
-    try:
-        entry=json.loads(path.read_text(encoding='utf-8')).get('garments',{}).get(garment_signature(image),{})
-        engine=entry.get('engine')
-        return engine if engine in ('fashn','deco') else default
-    except (OSError,ValueError,AttributeError):
-        app.logger.warning('Garment backend calibration could not be read.')
-        return default
+    entries={}
+    for path in (SERVICE/'garment_backends.json',ROOT/'instance/garment-backends.json'):
+        if not path.is_file():continue
+        try:
+            entries.update(json.loads(path.read_text(encoding='utf-8')).get('garments',{}))
+        except (OSError,ValueError,AttributeError):
+            app.logger.warning('Garment backend calibration could not be read.')
+    engine=entries.get(garment_signature(image),{}).get('engine')
+    return engine if engine in ('fashn','deco') else default
 
 
 def deco_available():
@@ -143,9 +145,11 @@ def requested_engine(image, category, explicit='auto'):
     if explicit!='auto':return explicit
     engine=select_engine()
     if os.environ.get('AIFIT_ENGINE','auto')=='auto':
-        # This repair changes upper rendering. Retain the established engine
-        # for the other categories instead of silently changing their output.
-        if category!='upper' and deco_available():return 'deco'
+        # Full outfits use FASHN's one-piece path when installed. Lower
+        # garments keep their reviewed reference-specific routing.
+        if category!='upper' and deco_available():
+            calibrated=preferred_engine(image,'deco' if category=='lower' else engine)
+            return calibrated if calibrated!='fashn' or engine=='fashn' else 'deco'
         engine=preferred_engine(image,engine)
     return engine
 
@@ -252,7 +256,7 @@ def preview_foreground(output):
         raise InputRejected('The generated body outline could not be verified. This result was not saved; try another garment photo.') from error
 
 
-def acquire_slot(background=False, timeout=90):
+def acquire_slot(background=False, timeout=90, cancel_key=None):
     """Bound interactive waiting and yield audit slots to waiting shoppers."""
     global foreground_waiting
     with admission:
@@ -263,7 +267,11 @@ def acquire_slot(background=False, timeout=90):
         foreground_waiting+=1
         admission.notify_all()
     try:
-        return lock.acquire(timeout=timeout)
+        deadline=time.monotonic()+timeout
+        while time.monotonic()<deadline:
+            progress.check_cancelled(cancel_key)
+            if lock.acquire(timeout=min(.2,max(0,deadline-time.monotonic()))):return True
+        return False
     finally:
         with admission:
             foreground_waiting-=1
@@ -333,12 +341,13 @@ def health():
         pose_validation=preprocessor is not None,
         pose_preservation="landmark-protected inpainting and output check",
         garment_segmentation=preprocessor is not None,
-        preprocessing_version='upper-repair-v51',
+        preprocessing_version='upper-repair-v58',
         attention=attention_stats(),
         speed_profile=os.environ.get('AIFIT_SPEED_PROFILE','balanced'),
         cached_backend=cached_renderer[0] if cached_renderer is not None else None,
         source_fingerprint=runtime_fingerprint(ROOT,LOADED_CODE_FINGERPRINT),
         busy=lock.locked(),
+        cancellation_supported=True,
         queued=foreground_waiting,
     ), 200 if pipeline is not None and preprocessor is not None and clothing_mask is not None else 503
 
@@ -355,6 +364,13 @@ def inference_progress(key):
 def finish_progress(response):
     if request.endpoint=='infer':progress.finish(getattr(g,'progress_key',None),response.status_code==200)
     return response
+
+
+@app.post('/cancel/<key>')
+def cancel_inference(key):
+    if not secrets.compare_digest(request.headers.get('Authorization',''),'Bearer '+KEY):return jsonify(error='Unauthorized'),401
+    if not re.fullmatch(r'[0-9a-f]{32}',key):return jsonify(error='Invalid request identifier'),400
+    return (jsonify(cancel_requested=True),200) if progress.cancel(key) else (jsonify(cancel_requested=False),409)
 
 
 @app.post('/infer')
@@ -377,11 +393,14 @@ def infer():
     if progress_key is not None and not re.fullmatch(r'[0-9a-f]{32}',progress_key):
         return jsonify(error='Invalid request identifier'),400
     try:progress.start(progress_key)
+    except GenerationCancelled:return jsonify(error='Generation stopped.'),409
     except ValueError as error:return jsonify(error=str(error)),429
     g.progress_key=progress_key
     waiting_started=time.monotonic()
     background=bool(re.fullmatch(r'[0-9a-f]{24}',request.headers.get('X-AIFIT-Audit-Case','')))
-    if not acquire_slot(background=background):
+    try:admitted=acquire_slot(background=background,cancel_key=progress_key)
+    except GenerationCancelled:return jsonify(error='Generation stopped.'),409
+    if not admitted:
         return jsonify(error='The fitting room is busy. Retry shortly.'), 429
     queued_seconds=time.monotonic()-waiting_started
     timings={}
@@ -407,8 +426,9 @@ def infer():
             clean_garment = preprocessor.clean_garment(images[1])
             if preprocessor.garment_has_person(clean_garment):
                 clean_garment = clothing_mask.garment_only(clean_garment, category)
-            if category=='upper' and sleeve_length!='auto':
+            if category in ('upper','overall') and sleeve_length!='auto':
                 clean_garment.info.update(long_sleeves=sleeve_length=='long',short_sleeve_caps=sleeve_length=='short')
+            audit_stage(clean_garment,'garment')
             if reference_surface!='auto':clean_garment.info['plain_surface']=reference_surface=='plain'
             if backend_name in ('fashn','deco','catvton'):
                 timings['input']=round(time.monotonic()-phase_started,3)
@@ -434,16 +454,23 @@ def infer():
         refinement_used=False
         fashn=backend_name=='fashn'
         short_source=category=='upper' and clothing_mask.short_source_upper(images[0],landmarks,clean_garment) is True
-        masked_first=category=='upper' and fashn and (upper_length=='long' or clothing_mask.has_layered_upper(images[0]) is True or clothing_mask.prefer_masked_short_upper(images[0],clean_garment) is True)
+        masked_first=fashn and ((category=='overall' and not clean_garment.info.get('worn_reference',False)) or (category=='upper' and
+            (upper_length=='long' or clothing_mask.has_layered_upper(images[0]) is True
+             or clothing_mask.prefer_masked_short_upper(images[0],clean_garment) is True)))
         # Tops conditioning shortened long coats in live v48 validation. Keep
         # the established long-garment path and validate/restore lower layers.
         model_category='overall' if category=='upper' and upper_length=='long' else category
         use_deco_retry=False
+        use_fashn_retry=False
         for attempt,seed in enumerate(((42,73) if masked_first else (73,42)) if fashn else (42,73),1):
+            free_conditioning=(not masked_first) if attempt==1 else (masked_first if category=='overall' else False)
             progress.update(progress_key,'generating' if attempt==1 else 'refining',20 if attempt==1 else 88,
                 remaining=generation_steps(fashn,category,upper_length,attempt,short_source)*(1.6 if fashn else .45)+8,attempt=attempt)
-            if use_deco_retry:
-                activate_engine('deco');fashn=False;seed=73
+            if use_deco_retry or use_fashn_retry:
+                activate_engine('deco' if use_deco_retry else 'fashn')
+                fashn=not use_deco_retry
+                seed=73
+                if fashn:free_conditioning=True
                 person,mask,crop_box,protected=clothing_mask.prepare(images[0],category,infer_size,
                     landmarks=landmarks,include_protection=True,foreground=foreground,garment=clean_garment,upper_length=upper_length)
                 full_mask=project_edit_mask(mask,crop_box,protected,images[0].size)
@@ -459,8 +486,8 @@ def infer():
                     progress_callback=progress.steps(progress_key,steps,20 if attempt==1 else 88,80 if attempt==1 else 94,
                         synchronize=torch.cuda.synchronize,initial_rate=1.6 if fashn else .45,
                         stage='generating' if attempt==1 else 'refining'),
-                    guidance_scale=(2.0 if attempt==1 and not masked_first else 3.0) if fashn else (3.5 if category=='upper' else 2.5),
-                    generator=generator,**({'category':model_category,'segmentation_free':attempt==1 and not masked_first} if fashn else {}))[0]
+                    guidance_scale=(2.0 if free_conditioning else 3.0) if fashn else (3.5 if category=='upper' else 2.5),
+                    generator=generator,**({'category':model_category,'segmentation_free':free_conditioning} if fashn else {}))[0]
                 timings['generation']=round(timings.get('generation',0)+time.monotonic()-phase_started,3)
             if getattr(pipeline, 'last_safety_blocked', False):
                 raise OutputBlocked('The generated image could not be returned. Try a different photo or garment.')
@@ -469,6 +496,8 @@ def infer():
             audit_stage(output,'composite',attempt)
             progress.update(progress_key,'checking',84 if attempt==1 else 95,remaining=8)
             independent_clothing=None
+            surface_rejected=False
+            contrast_rejected=False
             try:
                 if category == 'upper':
                     aligned = preprocessor.align_upper_shoulders(landmarks, output,neck_anchor=neck_anchor)
@@ -520,8 +549,12 @@ def infer():
                             coverage=clothing_mask.check_sleeve_coverage(output,landmarks,clean_garment,source=images[0],edit_mask=full_mask)
                     if coverage.get('passed') is False:
                         raise SleeveRejected('The preview changed the sleeve length. This result was not saved. Try a different garment photo or a clearer view of your arms.')
+                    if contrasting_sleeves(output,clean_garment,landmarks,full_mask):
+                        contrast_rejected=True
+                        raise SleeveRejected('The preview changed the sleeve colour. This result was not saved. Try another garment photo.')
                     surface=clothing_mask.check_upper_surface(output,landmarks,clean_garment,full_mask)
                     if surface.get('passed') is False:
+                        surface_rejected=True
                         raise InputRejected('The preview added a different inner layer or opened the garment. This result was not saved. Try another product photo.')
                     length=clothing_mask.check_upper_length(output,landmarks,upper_length,full_mask,independent_clothing=independent_clothing)
                     if length.get('passed') is False:
@@ -538,12 +571,21 @@ def infer():
                         json.dumps({'error':str(error),'attempt':attempt}),encoding='utf-8')
                 if attempt == 2:
                     raise
-                use_deco_retry=(fashn and (isinstance(error,SleeveRejected) or (not isinstance(error,LengthRejected) and cropped_upper(landmarks,images[0].size))) and deco_available()
+                use_deco_retry=(fashn and (surface_rejected or isinstance(error,SleeveRejected) or (not isinstance(error,LengthRejected) and cropped_upper(landmarks,images[0].size))) and deco_available()
                     and request.form.get('engine','auto')=='auto'
                     and os.environ.get('AIFIT_ENGINE','auto')=='auto')
+                use_fashn_retry=(not fashn and contrast_rejected
+                    and request.form.get('engine','auto')=='auto'
+                    and os.environ.get('AIFIT_ENGINE','auto')=='auto'
+                    and select_engine()=='fashn')
                 app.logger.info('Output structure check failed; trying the second candidate.')
                 continue
             break
+        if category == 'lower':
+            previous=output
+            output=restore_bottom_shade(output,clean_garment,full_mask,clothing_mask._labels)
+            timings['bottom_shade_adjusted']=output is not previous
+            audit_stage(output,'shade',attempt)
         result = io.BytesIO()
         progress.update(progress_key,'saving',98,remaining=2)
         output.save(result, format='JPEG', quality=95)
@@ -561,6 +603,8 @@ def infer():
         response.headers['X-AIFIT-Timings']=json.dumps(timings,separators=(',',':'))
         app.logger.info('Inference timing %s',timings)
         return response
+    except GenerationCancelled:
+        return jsonify(error='Generation stopped.'),409
     except (OutputBlocked, InputRejected) as error:
         return jsonify(error=str(error)), 422
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):

@@ -3,7 +3,7 @@ import hashlib,json,zipfile
 from datetime import date
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'deliverables';OUT.mkdir(exist_ok=True)
-root_names={'app.py','analytics.py','test_analytics.py','test_full_ui.cjs','storage.py','sizing.py','train_size.py','requirements.txt','requirements-module2-audit.txt','README.md','Dockerfile','.dockerignore','.gitignore','.env.example','start.ps1','start-gpu.ps1','Open-AI-FIT.cmd','test_app.py','test_sizing.py','test_catalog.cjs','test_generate.cjs','test_module2_ui.cjs'}
+root_names={'sharing.py','test_sharing.py','test_store_access.py','test_mobile_qr.cjs','app.py','analytics.py','test_analytics.py','test_full_ui.cjs','storage.py','sizing.py','train_size.py','requirements.txt','requirements-module2-audit.txt','README.md','Dockerfile','.dockerignore','.gitignore','.env.example','start.ps1','start-gpu.ps1','Open-AI-FIT.cmd','test_app.py','test_sizing.py','test_catalog.cjs','test_generate.cjs','test_module2_ui.cjs'}
 directories={'gpu_service','static','templates','scripts','datasets','reports'}
 source=[]
 for p in ROOT.rglob('*'):

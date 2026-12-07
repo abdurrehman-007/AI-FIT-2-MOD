@@ -1,0 +1,27 @@
+{
+  "status": "passed",
+  "public_url": "https://ai-fit-2-mod.vercel.app",
+  "deployment_id": "dpl_EwkYwiibWP88Qr9kEyueAF9CsycA",
+  "checks": [
+    {
+      "path": "/",
+      "status": 200
+    },
+    {
+      "path": "/api/bootstrap",
+      "status": 200
+    },
+    {
+      "path": "/api/products?store=demo",
+      "status": 200
+    },
+    {
+      "path": "/api/tryon-history",
+      "status": 401
+    }
+  ],
+  "deployed_app_js_matches_source": true,
+  "app_js_sha256": "246e1135f9371ec79ad7ff7d2a7970a4785952199eeb11e66da57575a7e6007f",
+  "private_photos_uploaded": false,
+  "scope": "Read-only public transport and source parity; full editor flow verified in isolated browser fixture."
+}

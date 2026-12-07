@@ -5,6 +5,27 @@ from PIL import Image
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import local_windows as service
 class LocalWindowsTests(unittest.TestCase):
+    def test_full_outfit_conditioning_uses_reference_type_and_retries_other_mode(self):
+        def photo():
+            stream=io.BytesIO();Image.new('RGB',(128,128)).save(stream,format='PNG');stream.seek(0);return stream
+        for worn,expected in ((True,[True,False]),(False,[False,True])):
+            prep=Mock();prep.validate_person.return_value=([object()]*33,None)
+            garment=Image.new('RGB',(128,128),'blue');garment.info['worn_reference']=worn
+            prep.clean_garment.return_value=garment;prep.garment_has_person.return_value=False
+            prep.check_output_pose.side_effect=[service.InputRejected('fixture pose mismatch'),{'passed':True}]
+            masker=Mock();masker.prepare.return_value=(Image.new('RGB',(128,128)),
+                Image.new('L',(128,128),255),(0,0,128,128),Image.new('L',(128,128)))
+            pipeline=Mock(return_value=[Image.new('RGB',(128,128),'blue')]);pipeline.last_safety_blocked=False
+            with patch.object(service,'backend_name','fashn'),patch.object(service,'pipeline',pipeline), \
+                    patch.object(service,'preprocessor',prep),patch.object(service,'clothing_mask',masker), \
+                    patch.object(service.torch,'Generator',return_value=Mock()):
+                response=service.app.test_client().post('/infer',headers={'Authorization':'Bearer '+service.KEY},
+                    data={'person':(photo(),'p.png'),'garment':(photo(),'g.png'),'category':'overall'})
+            self.assertEqual(response.status_code,200)
+            self.assertEqual([c.kwargs['segmentation_free'] for c in pipeline.call_args_list],expected)
+            self.assertEqual(prep.check_output_pose.call_count,2)
+            self.assertEqual(response.headers['X-AIFIT-Attempts'],'2')
+
     def test_private_audit_stages_require_auth_valid_case_and_opt_in(self):
         import tempfile
         photo=Image.new('RGB',(10,10),'blue')
@@ -145,15 +166,29 @@ class LocalWindowsTests(unittest.TestCase):
         environment=patch.dict(service.os.environ,{'AIFIT_ENGINE':'auto'})
         environment.start();self.addCleanup(environment.stop)
 
-    def test_automatic_upper_repair_preserves_nonupper_renderer_and_explicit_choices(self):
+    def test_overall_defaults_to_fashn_while_lower_and_explicit_choices_stay_stable(self):
         image=Image.new('RGB',(10,10))
         with patch.object(service,'deco_available',return_value=True),patch.object(service,'preferred_engine',side_effect=lambda image,default:default):
             self.assertEqual(service.requested_engine(image,'upper'),'fashn')
-            for category in ('lower','overall'):
-                self.assertEqual(service.requested_engine(image,category),'deco')
+            for category,engine in (('lower','deco'),('overall','fashn')):
+                self.assertEqual(service.requested_engine(image,category),engine)
                 self.assertEqual(service.requested_engine(image,category,'fashn'),'fashn')
+                self.assertEqual(service.requested_engine(image,category,'deco'),'deco')
+            with patch.object(service,'select_engine',return_value='deco'):
+                self.assertEqual(service.requested_engine(image,'overall'),'deco')
             with patch.dict(service.os.environ,{'AIFIT_ENGINE':'fashn'}):
                 self.assertEqual(service.requested_engine(image,'lower'),'fashn')
+
+    def test_reviewed_lower_reference_can_select_fashn_without_changing_other_categories(self):
+        image=Image.new('RGB',(10,10))
+        with patch.object(service,'deco_available',return_value=True),patch.object(service,'preferred_engine',return_value='fashn'):
+            self.assertEqual(service.requested_engine(image,'lower'),'fashn')
+            self.assertEqual(service.requested_engine(image,'overall'),'fashn')
+            self.assertEqual(service.requested_engine(image,'lower','deco'),'deco')
+            with patch.dict(service.os.environ,{'AIFIT_ENGINE':'deco'}),patch.object(service,'select_engine',return_value='deco'):
+                self.assertEqual(service.requested_engine(image,'lower'),'deco')
+            with patch.object(service,'select_engine',return_value='deco'):
+                self.assertEqual(service.requested_engine(image,'lower'),'deco')
 
     def test_failed_fashn_sleeves_use_deco_without_relaxing_validation(self):
         def photo():
@@ -209,6 +244,19 @@ class LocalWindowsTests(unittest.TestCase):
             self.assertEqual(service.preferred_engine(image,'fashn'),'deco')
             changed=image.copy();changed.putpixel((0,0),(255,255,255))
             self.assertEqual(service.preferred_engine(changed,'fashn'),'fashn')
+
+    def test_shipped_chinos_calibration_works_without_private_configuration(self):
+        import tempfile
+        image=Image.new('RGB',(10,10))
+        signature='f51ee865296db0a5b7267b397b57252a6fa16fb546d74e690642ca793395e7be'
+        with tempfile.TemporaryDirectory() as directory,patch.object(service,'ROOT',Path(directory)), \
+                patch.object(service,'garment_signature',return_value=signature), \
+                patch.object(service,'deco_available',return_value=True):
+            self.assertEqual(service.requested_engine(image,'lower'),'fashn')
+            self.assertEqual(service.requested_engine(image,'overall'),'fashn')
+            self.assertEqual(service.requested_engine(image,'lower','deco'),'deco')
+            with patch.object(service,'select_engine',return_value='deco'):
+                self.assertEqual(service.requested_engine(image,'lower'),'deco')
 
     def test_fashn_retries_opened_garment_with_stronger_masked_conditioning(self):
         def photo():

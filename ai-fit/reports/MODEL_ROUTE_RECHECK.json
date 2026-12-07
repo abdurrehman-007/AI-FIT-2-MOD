@@ -1,0 +1,18 @@
+[
+  {
+    "garment": "Forest Green Twill Shirt",
+    "status": 422,
+    "seconds": 103.1,
+    "backend": null,
+    "steps": null,
+    "error": "{\"error\":\"The preview added a different inner layer or opened the garment. This result was not saved. Try another product photo.\"}\n"
+  },
+  {
+    "garment": "Shadow Black Hooded Puffer Jacket",
+    "status": 200,
+    "seconds": 40.5,
+    "backend": "deco",
+    "steps": "50",
+    "output": "D:\\ai-fit\\ai-fit\\instance\\model-route-review-20261207\\Shadow_Black_Hooded_Puffer_Jacket.jpg"
+  }
+]

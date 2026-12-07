@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "garments": {
+    "1697796f0cdd928ba10f0d3cd7d738713c1af36abe75a05d09d53029506b1cf5": {
+      "engine": "fashn",
+      "reference": "Test Male 01 - Dress Pants",
+      "reason": "Compared with DeCo on the scoped Day 2 cases: reference colour transfer and source preservation improved after the v51 mask repair. Visual preview, not universal fitting accuracy.",
+      "date": "2026-12-05"
+    },
+    "20cb26766a29b07792f371506c14344e96dbecfa11c2d7e026771d0baf201f07": {
+      "engine": "fashn",
+      "reference": "Test Male 02 - Jeans",
+      "reason": "Compared with DeCo on the scoped Day 2 cases: reference colour transfer and source preservation improved after the v51 mask repair. Visual preview, not universal fitting accuracy.",
+      "date": "2026-12-05"
+    },
+    "f03abb650ead746033e718dbd9775758a360efa164aa52e80219c2453a3050fc": {
+      "engine": "fashn",
+      "reference": "Test Female 21 - Women'S Sweatpants",
+      "reason": "Compared with DeCo on the scoped Day 2 cases: reference colour transfer and source preservation improved after the v51 mask repair. Visual preview, not universal fitting accuracy.",
+      "date": "2026-12-05"
+    },
+    "f51ee865296db0a5b7267b397b57252a6fa16fb546d74e690642ca793395e7be": {
+      "engine": "fashn",
+      "reference": "Test Male 18 - Chinos",
+      "reason": "DeCo reproduced white pocket panels and ankle cuffs absent from the product reference. FASHN comparison removed these artifacts on the reported hands-in-pockets white-trouser source. Scoped regression cases are recorded privately; not a universal quality guarantee.",
+      "date": "2026-12-05"
+    }
+  }
+}

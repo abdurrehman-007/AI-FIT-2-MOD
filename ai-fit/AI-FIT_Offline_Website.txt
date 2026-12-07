@@ -1,0 +1,28 @@
+AI-FIT website availability
+Updated 6 December 2026
+
+Public link: https://ai-fit-2-mod.vercel.app
+
+Laptop backend offline
+- Public frontend, last-published catalog images, search/categories and chart estimates remain available on Vercel.
+- Selected personal photo is a temporary device-only browser preview, not a server upload.
+- Generate checks connection and shows the GPU/backend offline message.
+- Check connection or Generate can reconnect after the backend returns.
+
+Backend online
+- Existing authenticated uploads, generation, private history, analytics and retailer edits use the normal API.
+- A public readiness check distinguishes an online API from an unavailable GPU.
+
+Important scope
+The public catalog is a deployment snapshot, not an independently hosted live database.
+Changed products, prices or access settings need a fresh catalog deployment to appear in offline browsing.
+The live API always checks the current access switch; an already-published offline copy cannot receive a switch change while that API is unreachable.
+Private accounts, analytics and image history were not published. They require the backend.
+
+Verification
+86 application tests and 23 helper tests passed.
+Offline browser tests and online phone/kiosk regression passed; GPU mocked in regression.
+Real public HTTPS verification: all 60 garment thumbnails decoded with API requests blocked.
+Normal real API verification: 60 products and GPU readiness passed.
+No new real GPU generation was required or claimed.
+Details: reports/OFFLINE_WEBSITE_STATUS.json

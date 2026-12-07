@@ -1,0 +1,98 @@
+{
+  "date": "2026-12-05",
+  "scope": "Day 3 full-outfit selected-demo validation and sizing consistency; not universal model readiness",
+  "day3_technical_checks_complete": true,
+  "day3_quality_complete": false,
+  "team_visual_approval": false,
+  "full_outfit_inventory": {
+    "active_items": 20,
+    "initial_cases": 20,
+    "initial_runtime": "upper-repair-v56",
+    "initial_outputs": 19,
+    "initial_rejections": 1,
+    "visual_verdicts_recorded": 20,
+    "scope": "One source per item, not every person/outfit combination."
+  },
+  "final_gpu_version": "upper-repair-v58",
+  "final_fingerprint": "d333c76b05c1f6be185b816f2390b1e39e6a8f3f6429a0ef73895a57708db12a",
+  "selected_app_demos": [
+    {
+      "tag": "app-pant-shirt",
+      "product": "Pant Shirt",
+      "seconds": 62.12,
+      "status": "complete"
+    },
+    {
+      "tag": "app-kaftan",
+      "product": "Test Female 05 - Kaftan",
+      "seconds": 57.16,
+      "status": "complete"
+    },
+    {
+      "tag": "app-embroidered-dress",
+      "product": "Test Female 22 - Habesha Kemis",
+      "seconds": 57.25,
+      "status": "complete"
+    }
+  ],
+  "app_flow": {
+    "real_gpu": true,
+    "upload_normalized": true,
+    "async_progress_and_saved_result": true,
+    "private_history_and_media": true,
+    "isolated_analytics_overall_count": 3,
+    "production_accounts_and_events_unchanged": true
+  },
+  "clear_reference_guard": {
+    "tested_references": 2,
+    "rejected_before_sampling": true,
+    "reason": "The donor model hands hide garment fabric; a garment-only or unoccluded reference is required."
+  },
+  "software_checks": {
+    "app_sizing_analytics_access": 80,
+    "gpu_service": 164,
+    "audit_startup_deployment_helpers": 19,
+    "total_unit_checks": 263,
+    "sizing_browser_all_categories": "passed",
+    "full_outfit_sleeve_editor_desktop_mobile": "passed"
+  },
+  "inventory_sizing": {
+    "active_products": 60,
+    "category_counts": {
+      "upper": 20,
+      "lower": 20,
+      "overall": 20
+    },
+    "chart_centre_requests": 360,
+    "invalid_request_checks": 15,
+    "production_data_unchanged": true,
+    "raw_measurements_absent_from_analytics": true,
+    "source_snapshot_sha256": "44256c8f4b7f6a4f316bdaebf2236119238493b6074259d75ce71d9e7a3d5f17"
+  },
+  "production_inventory_changes": "Six verified long-sleeve attributes only; no products removed or restored and no charts/prices/sizes changed.",
+  "live_site": "https://ai-fit-2-mod.vercel.app",
+  "deployment_id": "dpl_EwkYwiibWP88Qr9kEyueAF9CsycA",
+  "changes": [
+    "Full outfits default to available FASHN one-piece rendering; explicit engine choices and DeCo fallback retained.",
+    "Reference-dependent conditioning with alternate-mode pose-check retry.",
+    "Full-outfit long-sleeve corridors, bounded lower-body gap fill, old cloth exclusions from hand guards, and cautious unknown cuff-fringe repair.",
+    "Full-outfit sleeve metadata persists in editor/CSV and reaches the GPU; six reference attributes reviewed.",
+    "Reject substantial donor-hand occlusions before sampling; do not invent hidden fabric.",
+    "Background audit retries transient health 503 during foreground renderer switches."
+  ],
+  "limitations": [
+    "Selected demos are approximate visual previews; fine motif layout, colour, drape, length and flare may differ.",
+    "Complex three-piece/dupatta, transparent sleeve and patterned old-hem cases are not cleared for a faithful full-set demo.",
+    "Miao dress/source case was rejected by body-width validation.",
+    "Fitting accuracy and confidence are unavailable: retailer charts are legacy/general references, not independently validated physical-fitting labels.",
+    "Actual team visual approval and physical kiosk/mobile rehearsal remain pending."
+  ],
+  "private_reports": {
+    "selected_demo": "D:\\ai-fit\\ai-fit\\instance\\day3-2026-12-05\\Day3_Demo_Review.html",
+    "all_initial_cases": "D:\\ai-fit\\ai-fit\\instance\\day3-2026-12-05\\all-v56-fashn\\review.html",
+    "reference_guards": "D:\\ai-fit\\ai-fit\\instance\\day3-2026-12-05\\reference-guards-v58\\review.html"
+  },
+  "model_accuracy_percent": null,
+  "final_gpu_ready": true,
+  "final_gpu_busy": false
+}

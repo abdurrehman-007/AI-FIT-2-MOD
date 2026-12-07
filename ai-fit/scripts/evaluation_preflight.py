@@ -28,10 +28,10 @@ def check(web_url='http://127.0.0.1:5050', gpu_url='http://127.0.0.1:8001'):
         web = fetch(web_url.rstrip('/')+'/api/bootstrap')
         record('Website connected to inference', 'pass' if web.get('tryon_ready') else 'fail',
                'Configuration check only; live output requires a separate case.')
-        public = web.get('public_url','')
+        public = web.get('share_url') or web.get('public_url','')
         host = urlparse(public).hostname
         record('Mobile QR address', 'warning' if host in ('127.0.0.1','localhost',None) else 'pass', public)
-        record('Physical device test', 'manual', 'On the actual phone/tablet: QR, sign-in, upload, result, end session.')
+        record('Physical device test', 'manual', 'Phone store opening over mobile data was reported separately; full physical upload/result/kiosk handover still needs team confirmation.')
     except Exception as error:
         record('Website ready', 'fail', type(error).__name__+': '+str(error))
     record('Image fidelity', 'manual', 'Compare person/reference/result; HTTP success is not visual acceptance.')

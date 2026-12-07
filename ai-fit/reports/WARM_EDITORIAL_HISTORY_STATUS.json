@@ -22,13 +22,14 @@
     "progress_returns_saved_result": true,
     "background_capacity": 4,
     "purpose": "Avoid holding a Vercel proxy request open throughout GPU inference.",
-    "preprocessing_version": "upper-repair-v51"
+    "preprocessing_version": "upper-repair-v58"
   },
   "checks": {
-    "app_sizing_analytics_access": 77,
-    "gpu_service": 153,
+    "app_sizing_analytics_access": 79,
+    "gpu_service": 154,
     "deployment_package": 2,
-    "warm_history_browser": "passed with mocked GPU; actual visual fidelity is separate"
+    "warm_history_browser": "passed with mocked GPU; actual visual fidelity is separate",
+    "total_unit_checks": 251
   },
   "deployment": {
     "authorized": true,
@@ -40,26 +41,29 @@
     "project_created": true,
     "state": "READY",
     "url": "https://ai-fit-2-mod.vercel.app",
-    "deployment_id": "dpl_82DK5kbtksuvjXgaWp71HnQiUkhm",
+    "deployment_id": "dpl_J3gPkP5GepeyspEqAKDCDLkwm6N9",
     "frontend_only": false,
     "backend_connected": true,
     "backend_origin": "https://antiques-kerosene-shallow.ngrok-free.dev",
     "availability": "Fixed account-assigned backend address. Start START-AI-FIT-LIVE.bat after laptop restart. Laptop, internet, API and tunnel must remain on; free-plan usage limits apply.",
-    "evidence": "reports/ngrok-fixed-domain-check.json",
+    "evidence": "reports/day1-day2-live-check.json",
     "last_repair": "Replaced temporary Cloudflare tunnel with approved fixed ngrok endpoint; retired old Cloudflare agent. Restart test passed without redeployment.",
     "backend_provider": "ngrok Free",
     "fixed_backend_domain": true,
     "restart_verified": true
   },
   "day_1_day_2": {
+    "technical_validation_complete": true,
     "fully_complete": false,
-    "next": "Compare FASHN lower probes, retest observed failures, and obtain at least three acceptable lower pairs. Existing upper edge cases remain excluded/open.",
-    "quality_note": "Software checks and HTTP success are not model accuracy or universal photo acceptance.",
-    "live_cases": 8,
-    "generated_outputs": 6,
-    "top_demo_candidates_with_caveats": 4,
-    "lower_demo_approved": 0,
-    "lower_mask_fix": "Recognised trouser pixels are no longer frozen by geometric hand/shoe guards. Regression test passed; live visual retests pending."
+    "raw_cases": 25,
+    "real_gpu_app_flows": 7,
+    "shortlisted_tops": 3,
+    "shortlisted_lower_pairs": 3,
+    "team_visual_approval": "pending",
+    "next": "Team review of the six app shortlist pairs; exclusions stay documented.",
+    "quality_note": "Unresolved hoodie/coat/kimono-cuff/closure/one-piece-source and chained-hem cases remain explicitly excluded; no all-photo perfection or model accuracy percentage is asserted."
   },
-  "updated_date": "2026-12-05"
+  "updated_date": "2026-12-05",
+  "day3_status_report": "reports/DAY3_STATUS.json",
+  "day3_selected_demo_flows_verified": 3
 }

@@ -1,6 +1,6 @@
 /* Present server progress without pretending that elapsed time is completed work. */
 (function(root){
-  const labels={queued:'Waiting for the fitting room',starting:'Starting your preview',validating:'Checking your photo',preparing:'Preparing your outfit',generating:'Creating your look',checking:'Checking the result',refining:'Refining your preview',saving:'Finishing your preview',complete:'Your preview is ready'};
+  const labels={queued:'Waiting for the fitting room',starting:'Starting your preview',validating:'Checking your photo',preparing:'Preparing your outfit',generating:'Creating your look',checking:'Checking the result',refining:'Refining your preview',saving:'Finishing your preview',complete:'Your preview is ready',cancelled:'Generation stopped',cancelling:'Stopping at the next safe step'};
   const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const number=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
   const duration=n=>n>=60?`${Math.floor(n/60)}m ${Math.floor(n%60)}s`:`${Math.floor(n)}s`;
@@ -11,9 +11,9 @@
     const remaining=number(p.remaining_seconds)===null?null:Math.max(0,p.remaining_seconds-delta);
     const complete=p.status==='complete';
     return {elapsed,remaining,percent:complete?100:Math.max(0,Math.min(99,Math.round(number(p.percent)??0))),
-      title:complete?'Your look is ready':p.status==='failed'?'Preview not completed':'Creating your look',
+      title:p.status==='cancelled'?'Generation stopped':complete?'Your look is ready':p.status==='failed'?'Preview not completed':'Creating your look',
       stage:labels[p.stage]||labels.starting,
-      eta:complete?'Complete':p.status==='failed'?'Please try again':remaining===null?'Calculating estimate…':remaining<=0?'Updating estimate…':`About ${range(remaining)} remaining`,
+      eta:p.status==='cancelled'?'Stopped':complete?'Complete':p.status==='failed'?'Please try again':remaining===null?'Calculating estimate…':remaining<=0?'Updating estimate…':`About ${range(remaining)} remaining`,
       total:active&&number(p.estimated_total_seconds)!==null&&remaining!==0?`Estimated total: ${range(p.estimated_total_seconds)}`:'',
       overdue:active&&remaining===0};
   }

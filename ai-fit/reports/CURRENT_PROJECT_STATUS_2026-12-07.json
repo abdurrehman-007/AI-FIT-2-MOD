@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-07",
+  "local_url": "http://127.0.0.1:5050",
+  "production_url": "https://ai-fit-2-mod.vercel.app",
+  "deployment": "dpl_DorBPaNwiLFwve3kNKr4MezGZ4YE",
+  "local_current_gpu_fingerprint_verified": true,
+  "production_http": 200,
+  "production_asset_manifest_verified": true,
+  "public_products": 58,
+  "background_audit": "checkpointed at 40 of 170; stopped to release GPU for live users",
+  "completion_estimate_percent": 80,
+  "estimate_basis": "Subjective engineering estimate for the requested demonstration prototype based on implemented flows and unresolved quality/performance validation. Not a formal acceptance score or measured model accuracy.",
+  "tests": {
+    "application": 93,
+    "gpu": 172,
+    "helpers_previously_passed": 25
+  },
+  "scoped_audit": {
+    "planned": 170,
+    "tested": 40,
+    "generated": 34,
+    "rejected": 6,
+    "cropped_photo_rejections": 5,
+    "coverage_percent": 23.53,
+    "generation_return_rate_percent": 85,
+    "warning": "Technical output return rate is not visual accuracy. All 40 share an older fingerprint than the final sleeve guard."
+  },
+  "final_sleeve_guard_retests": {
+    "puffer_seconds": 139.66,
+    "green_seconds": 88.28,
+    "denim_seconds": 52.64
+  },
+  "accuracy": {
+    "tryon_visual_accuracy": null,
+    "size_fitting_accuracy": null,
+    "precision_recall_f1_confusion_matrix": null,
+    "reason": "No independently labelled acceptance benchmark for try-on or confirmed real fitting labels for sizing. Size chart fallback is in use."
+  },
+  "remaining": [
+    "Reliable garment design/closure/hood preservation across photos",
+    "Consistent 30-40 second latency including retries",
+    "130 untested combinations in current five-photo male/unisex audit",
+    "Broader female/bottom/full-outfit visual review",
+    "Independent real fitting data and size-model calibration",
+    "Always-on hosted GPU/backend if laptop independence is required"
+  ],
+  "notes": [
+    "Public frontend and catalog are hosted on Vercel. Auth, private history and GPU still require the local backend.",
+    "No new model weights were trained. DeCo and FASHN remain available.",
+    "No universal perfect-result or classification-accuracy claim is made."
+  ]
+}

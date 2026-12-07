@@ -1,0 +1,304 @@
+AI FIT TECHNICAL VIVA PREPARATION
+6 December 2026
+Roman Urdu explanations and English spoken answers
+
+
+SCREENSHOT KE SAWALON KE SEEDHE JAWAB
+
+1. 100 percent only after verified save ka kya matlab hai
+Bolne wala jawab: We mark a generation as complete only after the returned image is decoded and validated, saved in our image storage, and its result metadata and job record are updated. GPU sampling finishing alone is not enough.
+Asaan samajh: restaurant mein khana cook hona aur customer ko plate milna alag steps hain. GPU image banata hai; app us response ko readable image ke taur par check karta hai, file save karta hai, history metadata aur event link karta hai, phir job complete hoti hai. GPU complete ho aur saving pending ho to UI 99 percent tak rehti hai. Save fail ho to failed state aati hai. Yeh workflow completion hai, visual perfection, model accuracy ya independently approved garment fidelity nahi. File aur database alag writes hain; in sab par ek single ACID transaction ka claim nahi karna.
+
+2. Multiple customers ek waqt use karein to GPU overload kaise rokte hain
+Bolne wala jawab: Concurrent website use and concurrent GPU inference are different. Our current prototype admits only one active GPU render. It allows limited waiting and returns a clear busy response when capacity is full. This protects memory, but it does not provide unlimited throughput.
+Current code: app.py has BoundedSemaphore(4) for asynchronous generation workers per app process. GPU local_windows.py has one rendering lock, at most two waiting foreground requests, and a 90 second slot-acquisition timeout. Extra or timed-out requests receive HTTP 429. Background audits do not take the slot while shoppers are waiting. This is process-local bounded admission, not a durable distributed queue and not guaranteed FIFO fairness. Waitress uses 8 HTTP threads, which do not mean 8 simultaneous GPU renders. A fourth app worker may therefore reach the GPU admission limit and receive busy.
+
+3. One active renderer at a time likha hai to operational feasibility kaise hai
+Bolne wala jawab: Operational feasibility means that the workflow is usable within a stated deployment scale. Our single-GPU prototype is feasible for controlled store demonstrations and light usage. It is not yet a high-volume retail deployment.
+Customer A render kar raha ho to B aur C limited wait kar sakte hain; next request reject ho sakti hai. Log catalog browse kar sakte hain aur sizing request kar sakte hain, subject to normal backend capacity. Generation compute serialized hai. zyada traffic ke liye proposed next stage: durable bounded queue, request status and cancellation, per-user quotas, worker/GPU pool, monitoring, load tests aur fair admission. Yeh production scaling abhi implemented kehna ghalat hoga.
+
+4. 192 yani 137 GPU service plus 55 app analytics sizing ka matlab
+Bolne wala jawab: These are counts of automated software checks in an earlier project snapshot. 137 GPU-service tests plus 55 application, analytics and sizing tests made 192 checks. They are not 192 customers, training images, parameters, GPU hours, or an accuracy percentage.
+Evidence: output/evaluation-2026-12-08/Evaluation_Evidence.json is dated 3 December and records 137 and 55; it separately lists 9 audit checks. Later Day 3 records 80 app checks + 164 GPU checks + 19 helpers = 263. Latest QR work records 86 app checks and 21 helpers; the 164 GPU checks belong to the unchanged earlier GPU snapshot and were not rerun for QR-only changes. These historical records must not be described as one freshly executed 271-test run. Test suites grow as we add guards and regression cases. Every test is not a real diffusion generation.
+
+5. Theoretical operational aur numerical feasibility ka farq
+Theoretical: kya chosen methods problem solve karne ki scientific basis rakhte hain. Operational: kya intended shoppers aur retailer workflow use kar sakte hain. Numerical: kya measured counts, resource limits, latency aur capacity controlled prototype ko support karte hain.
+Software-test totals numerical evidence ka sirf ek hissa hain. Complete numerical argument mein hardware, per-case timing, throughput, concurrency, storage, failure rate aur cost assumptions bhi honi chahiye. Report mein headings aur values ki scope explicitly batayein. Prototype feasibility ko commercial scalability ya universal image fidelity ke barabar na rakhein.
+
+
+PROJECT KO EK MINUTE MEIN EXPLAIN KAREIN
+
+6. AI FIT kya karta hai
+AI-FIT is a retailer-oriented web prototype combining image-based virtual try-on, category-specific size recommendations, and store analytics. A shopper opens a store, uploads a permitted photo, chooses a garment and gets an approximate appearance preview. The retailer manages products, size charts and customer access.
+Roman Urdu: ham three decisions support karte hain: kapra mujh par kaisa nazar aa sakta hai, chart ke hisab se kaunsa size dekhun, aur retailer ko kis product mein customer interest nazar aa raha hai. Preview exact fit, fabric simulation ya purchase guarantee nahi.
+
+7. Aapka business problem aur target users kaun hain
+Independent fashion retailers aur online/in-store shoppers: appearance uncertainty aur inconsistent size charts shopping ko mushkil banate hain. Browser access aur QR installation friction kam karte hain; retailer analytics interaction evidence dete hain.
+Return reduction aur sales uplift hamare intended outcomes hain, established business results nahi. Un claims ke liye retailer pilot, tracked orders/returns, defined baseline aur comparison period chahiye.
+
+8. Team ne kya contribution kiya
+Usman and Abdurrehman worked on the clothing try-on part with DeCo and FASHN. Ayesha covered size recommendations. Aleesha covered analytics. All four contributed to the website.
+Har member apni actual files, ek implemented decision, ek failure aur ek test explain kare. Pretrained model ki invention ya training apne naam na lagayein. Individual commits/logs available hon to actual contribution ke evidence ke liye dikhayein.
+
+9. Novelty kya hai jab pretrained models available hain
+Our contribution is the integrated retailer workflow and its engineering: category and reference-aware routing, pose and garment guards, protected compositing, progress and private history, chart-based advice, analytics and QR/kiosk access.
+Foundational diffusion architecture hamari invention nahi. FYP contribution integration, adaptation, validation aur problem-specific workflow mein hai. Literature comparison ko ablation evidence ke baghair state-of-the-art superiority na kahein.
+
+
+ARCHITECTURE AUR SOURCE CODE KA MAP
+
+10. Browser se image result tak poora flow
+Browser on Vercel -> same-site API proxy -> fixed ngrok HTTPS endpoint -> laptop Waitress Flask API on 5051 -> authenticated localhost GPU service on 8001 -> app image storage and SQLite metadata -> owner-authorized image response and history.
+Local browser preview 5050 par bhi hai. UI async request bhejti hai aur progress poll karti hai. GPU key server-side rehti hai. QR store ID select karta hai; login ya image ownership bypass nahi karta.
+
+11. Kaunsi file mein kya hai
+app.py: auth, uploads, products, sizing API, jobs, history, analytics, QR and store access. storage.py: SQLite and optional Firestore adapter. sizing.py: chart validation, size choice, explanations and optional artifact gate. analytics.py: scoped aggregates and evaluation report validation.
+gpu_service/local_windows.py: active local inference orchestration, admission, routing and checks. deco_backend.py and fashn_backend.py: renderer adapters. preprocessing.py, pose_geometry.py, clothing_mask.py and face_context.py: input quality and preservation logic. sharing.py: trusted public QR origin. static/app.js: frontend. scripts/run_live.py: public startup; scripts/run_public_backend.py: Waitress; train_size.py: offline sizing research.
+
+12. Flask aur vanilla frontend kyun
+Flask fits our Python inference and small API workflow. A lightweight HTML CSS JavaScript frontend is sufficient for this prototype. Waitress serves the public laptop API instead of relying on the Flask development server for that path.
+FastAPI alternative hai agar typed contracts/async ecosystem useful hon; React alternative hai agar UI complexity/team expertise justify kare. Framework replace karne se GPU sampling automatically fast nahi hoti. Current choice ko globally best kehne ki zaroorat nahi.
+
+13. REST APIs async jobs aur polling ka kya faida
+Async submission returns a request ID while the user sees stage progress. Owner-authenticated polling retrieves progress and the final saved result. Request IDs also reject duplicate submission of the same ID.
+Async does not make GPU compute parallel. In-memory daemon workers are not a crash-resilient job system. App restart ke waqt worker recovery aur durable scheduling production work hai. Polling simpler hai; streaming/WebSocket future option hai, model quality improvement nahi.
+
+
+MODELS AUR GAN STYLEGAN KA IMPORTANT JAWAB
+
+14. Exactly kaunse models use hote hain
+The current local try-on system supports DeCo-VTON and FASHN VTON v1.5, selected by category, available assets, calibrated reference mappings and input preservation rules. CatVTON remains a supported legacy/explicit path and some configuration names still say CATVTON_URL.
+A CATVTON_URL variable or old error message is not proof that every result came from CatVTON. Actual engine must be read from runtime health and request evidence. DeCo adapter sets 512 by 768 inference resolution; FASHN adapter uses 576 by 864. Final displayed pixels can be composited into the source canvas and do not prove native full-image HD generation.
+
+15. Dono models har photo par chalte hain
+No. Normally one selected engine produces a candidate. A validation-dependent refinement or fallback may add work. Both engines are supported because reviewed reference and category cases behave differently.
+Auto selection is rule/calibration based, not a newly trained meta-classifier and not a promise of choosing the best model for every unseen image. Lower garments have reviewed reference-specific choices; full outfits default to available FASHN one-piece rendering unless a valid override applies. Model switching and parking depend on available CPU memory.
+
+16. Diffusion model asaan alfaaz mein kya hai
+During inference, a model iteratively transforms a noisy representation into a garment-conditioned image. The reference garment and person-related conditioning guide synthesis; the local pipeline also validates inputs and protects regions.
+DeCo uses a latent diffusion pipeline with a VAE and UNet. FASHN upstream is a pixel-space try-on architecture with transformer-based conditioning. Do not say every renderer uses the same latent UNet design. A sampling step is inference work, not a training epoch.
+
+17. GAN aur StyleGAN kyun use nahi kiya jab woh isi liye hai
+StyleGAN is a general image-synthesis architecture, not an out-of-the-box system for transferring an arbitrary retailer garment onto an arbitrary customer while preserving identity and pose. Our task needs both person and garment conditioning. We therefore chose pretrained models designed for virtual try-on.
+GANs can absolutely be used for virtual try-on, and often offer fast inference. We are not claiming GANs cannot do this. Adapting StyleGAN would need task-specific conditioning, data, training and validation. Our choice reduces that research burden and fits our available pretrained assets. We have not run a controlled StyleGAN versus DeCo/FASHN benchmark, so we cannot claim a measured universal quality win.
+
+18. DeCo FASHN CatVTON IDM VTON ya commercial API ka comparison kaise dein
+Compare task coverage, reference fidelity, source preservation, hardware, measured latency, license, data handling and deployment effort on the same evaluation set. Current DeCo/FASHN choices are supported by scoped local cases, not a complete benchmark of all alternatives.
+Commercial API may reduce local operations but adds variable cost, provider dependence and external image handling. An alternative open model may need more VRAM or different calibration. Check each exact release and component license before commercial deployment; permissive code alone does not settle every weight or dependency license.
+
+19. Hamne model train ya fine tune kiya hai
+The current evidence supports pretrained inference integration, input/output processing and calibrated routing. It does not establish that we trained the try-on foundation models or completed a Pakistani-clothing fine-tuning study.
+Testing photos are not automatically training data. To claim fine-tuning, show dataset consent/provenance, training config, checkpoint, logs, held-out comparison and reproducibility. Changing masks, steps or routing is engineering adaptation, not weight training.
+
+
+POSE SLEEVES NECK AUR QUALITY CHECKS
+
+20. Body points aur segmentation kyun chahiye
+Pose landmarks describe body geometry; segmentation estimates person or garment regions. They help decide which pixels should change and which regions need protection. They do not provide exact 3D body dimensions from one photo.
+The local preprocessor uses MediaPipe pose landmarks and foreground extraction; other renderer paths include their own parser/pose assets. FASHN being called maskless upstream does not mean our surrounding application performs no segmentation or postprocessing.
+
+21. Neck lamba sleeve half aur body wider kyun hoti thi
+Generative models may change geometry, misread old clothing or preserve the wrong region. Errors can come from masks, occlusion, weak pose detection, source sleeves, reference ambiguity and model limitations.
+Our changes include face/neck preservation context, sleeve-aware masks and metadata, pose/body-width checks and category-specific compositing. Checks reduce certain observed failures; they do not prove that every future photo has correct anatomy or exact sleeves.
+
+22. Invalid photo aur hidden garment detail ka kya hota hai
+The system can reject missing body landmarks, multiple people, unusable crops, back-view references for front-facing try-on, and substantial reference-hand occlusion. It asks for a clearer input instead of treating an unreliable render as success.
+A guard rejection is a designed behavior, not necessarily a software crash. Nevertheless it is a failure to provide a preview for that request and should be reported in coverage statistics. Hidden fabric cannot be recovered with guaranteed truth from one picture.
+
+23. Kya output par koi automated quality score hai
+We use specific geometry, sleeve and preservation checks, with bounded retries or rejection in supported cases. Passing them is not independent proof of realism, exact SKU identity or physical fit.
+Fine motifs, logos, buttons, quilting, sheer sleeves, dupatta and complex layered outfits remain difficult. Human visual review is still required. Automatic validation and human acceptance must be reported separately.
+
+24. History ko next input banane se quality kya hoti hai
+The saved result can be reused as a new owned input, enabling another garment try-on. This is a workflow feature, not a guarantee that repeated edits preserve all previous details.
+Each generation can introduce drift; chained shirt hem and cuff changes were observed. For clean demonstration use the reviewed source photos; explain cumulative editing limitations if chaining is shown.
+
+
+SPEED GPU MEMORY AUR MULTIPLE USERS
+
+25. 20 se 30 seconds guarantee kar sakte hain
+No fixed latency guarantee is supported across all cases. Runtime varies with engine, category, source/reference complexity, retries, switching, warm-up and waiting.
+Recorded Day 1/2 selected tops took about 34.61 to 35.56 seconds, bottoms about 45.67 to 49.86 seconds on that snapshot. Day 3 selected full outfits took 57.16, 57.25 and 62.12 seconds on v58. These are particular cases and versions, not p95 service guarantees. The 6 December selected tops/bottoms recheck completed in 60.94 to 129.55 seconds end to end while live website requests were sharing the GPU. Those newer observations include waiting and are not isolated inference benchmarks.
+
+26. Steps kitne hain aur fast profile ka farq
+Default launcher uses balanced. In the current rule, DeCo normally uses 50 steps. FASHN standard first-attempt uppers use 20; other supported cases use 30. Fast profile can use DeCo 35 and FASHN 12 or 15 for eligible standard first-attempt uppers.
+Retries and category exceptions affect the path. Steps kam karne se latency improve ho sakti hai lekin fidelity deteriorate ho sakti hai. Isliye every image ko fastest profile mein force karna quality claim ke saath justify nahi. Record X-AIFIT-Steps and backend when comparing.
+
+27. FP16 BF16 quantization RAM VRAM mein farq
+GPU CUDA inference chalata hai. VRAM stores active weights and activations; system RAM holds CPU-side processing, parked models and other application work. FP16 and BF16 are reduced floating-point precision formats; they are not INT8 or INT4 quantization.
+DeCo uses BF16 on supported CUDA hardware and otherwise FP16 in the adapter. FASHN low-memory path requires CUDA BF16 support and sequential guidance; some safety/preprocessing remains on CPU. Model parking can reduce reload overhead but uses system resources. We have no verified shipped INT4/INT8 speed-and-quality benchmark to claim.
+
+28. Exactly kaunsa GPU aur kitni memory use hoti hai
+Read the actual machine before answering: nvidia-smi for GPU name, total/used VRAM and process utilization; Windows Task Manager for RAM; /health for active engine, resolution and speed profile. Memory is dynamic and must be sampled during a defined request.
+The adapters contain memory-conscious design for constrained GPUs; hardware specifications here were checked separately rather than inferred from code comments. The 6 December final-demo preflight verified an NVIDIA GeForce RTX 3060 Laptop GPU; nvidia-smi reported 6144 MiB total VRAM. Busy and ready are momentary states. Do not treat one reading of utilization or memory consumption as a fixed requirement for every case.
+
+29. Single GPU ki maximum capacity kaise estimate karein
+Illustration: if one render takes 40 seconds, ideal service capacity is 60/40 = 1.5 renders per minute, or 90 per hour. At 60 seconds it is one per minute, or 60 per hour. These are theoretical upper estimates before retries, switching, I/O and downtime.
+At 40-second service time, two waiting requests may roughly finish at 80 and 120 seconds from a simultaneous arrival, excluding overhead. The 90-second wait limit is for acquiring the GPU, not guaranteed total request duration. An existing long render can cause a waiter to time out. Real capacity requires arrival-rate load testing, p50/p95 latency, rejection rate and utilization. Stable averages need arrival rate below sustainable service capacity; bursts still need admission control.
+
+30. Agar 100 users ek saath aa jayein
+We would not claim the current laptop can render for all 100 at once. The bounded prototype rejects excess generation work; browsing traffic also needs measurement. A production design would use an independent always-on API, durable queue, worker pool, quotas and admission limits.
+One process-local lock does not coordinate multiple GPU-service processes. If horizontally scaling, use one worker/controlled slot per GPU or a cross-process scheduler. Queue persistence alone does not add GPU capacity. Higher concurrency on the same small GPU can increase out-of-memory risk rather than throughput.
+
+
+SIZE RECOMMENDATION KI POORI TAYYARI
+
+31. Current running size model kaunsa hai
+Our present verified method is a category-specific body-chart estimate. We compare entered measurements with the selected retailer or product reference chart and available sizes, then return a size with explanatory differences and fit advice.
+No .joblib file was found in the app models directory during this check. The optional trained-model path is gated and cannot be called production-enabled just because train_size.py exists. Bootstrap also does not advertise a ready trained sizing model.
+
+32. Upper lower full outfit mein measurements kya hain
+Upper uses chest and waist. Lower uses waist and hips. Overall uses chest, waist and hips. Chart-dependent optional fields include shoulder, sleeve, inseam and thigh. Public units are inches, height feet/inches and weight kg.
+Height and weight are validated inputs, but chart selection is driven by relevant chart dimensions; do not claim weight alone determines size. The photo renderer is not the source of exact tape measurements.
+
+33. Recommendation algorithm technically kya hai
+Among available chart sizes, the code first prefers candidates whose circumference targets accommodate entered values with a small numerical tolerance. It then chooses the nearest chart target using squared measurement distance; sleeve/inseam lengths have lower distance weight. If no accommodating size exists, it still returns advice with an out-of-range warning.
+The 0.2 inch tolerance and displayed tight/loose thresholds are application rules, not clinically or physically validated fit standards. Body charts are not garment dimensions with fabric ease. Stretch, cut, tailoring and personal fit preference can change the best real-world choice.
+
+34. Chart kis brand ka hai aur kya sab Pakistani brands cover hain
+The preset file includes an EshalPreet general womenswear body reference and an LC Waikiki men body reference. Product size_chart_profile can select a relevant reference; otherwise store category charts apply. Do not call all inventory one verified national Pakistani chart.
+EshalPreet is not a universal menswear chart; LC Waikiki is an international reference, not Pakistani population validation. A retailer must confirm product relevance, units, body versus flat-garment basis and coverage. Current preset values/provenance in the dataset are implementation records, not a new live brand verification in this task.
+
+35. Random Forest mein kitne trees aur KNN kya hai
+Offline train_size.py defines RandomForestClassifier with 200 trees, min_samples_leaf 2, balanced class weights and random_state 42. KNN uses StandardScaler and up to 7 distance-weighted neighbors. Their probability average can be temperature calibrated.
+These are offline training settings, not evidence that a trained ensemble is currently serving users. Trees vote across learned partitions; KNN compares scaled neighboring measurements. The better model must be chosen on independent fitting data, not a preference or a chart-generated synthetic accuracy.
+
+36. Dono ki bajaye ek model best kaise choose karenge
+Collect consented real measurements with independently confirmed fitting labels, split participants between train/calibration/test, compare a majority baseline, chart baseline, RF, KNN and ensemble on the same held-out data. Choose the simpler method if performance and calibration are comparable.
+Accuracy alone is insufficient: class recall, macro F1, confusion matrix, size-distance errors, confidence calibration and operational complexity matter. Without this evidence we cannot say RF or KNN is best for our customers. The current chart method is transparent and follows retailer updates immediately.
+
+37. Synthetic chart dataset par 99 percent accuracy dikha dein
+That would mainly measure how well a model reproduces chart-derived labels, not real fit. We must label synthetic tests as consistency checks and keep them separate from physical-fitting evaluation.
+The training script requires independent physical-fitting provenance and participant-disjoint supplied splits. It has minimum sample checks, but those execution minima are not proof of dataset adequacy. Provenance still needs human audit.
+
+38. Size confidence available kyun nahi aur Perfect label ka matlab
+A chart distance is not a calibrated probability. Current confidence is unavailable unless an eligible model and independent calibration evidence are installed. The Perfect fit tag is explicitly chart-estimated, not a guarantee.
+Optional artifacts must match category, features, retailer, units and chart fingerprint and be explicitly production enabled. A changed chart invalidates compatibility. A confidence of 80 percent would concern the size-label prediction on its calibration assumptions, not an 80 percent chance of customer satisfaction.
+
+
+ACCURACY METRICS AUR EVIDENCE
+
+39. Hamare model ki accuracy kitni hai
+We do not yet have a defensible single accuracy percentage for the complete system. Software correctness, input coverage, visual acceptance, size-label accuracy and business impact are different evaluations.
+A successful HTTP response or readable image is technical success. Garment fidelity needs visual assessment; physical size needs independent fitting labels. Earlier 80 percent readiness estimates describe an engineering judgement for demonstration planning, not trained-model accuracy.
+
+40. Accuracy precision recall F1 aur confusion matrix explain karein
+For size classification, confusion-matrix rows can represent actual sizes and columns predicted sizes; state the convention. Accuracy is correct predictions divided by all cases. For one size treated one-versus-rest, precision = TP/(TP+FP), recall = TP/(TP+FN), and F1 = 2PR/(P+R).
+Macro F1 averages classes equally; weighted F1 accounts for support. Balanced accuracy averages class recalls. Report class support and adjacent-size versus severe-size errors. If a class has no positive predictions or zero support, document the zero-division handling. These metrics require genuine labels; do not fabricate a confusion matrix for generated images.
+
+41. Image generation ko kaise evaluate karein
+Use a fixed consented test set stratified by category, pose, body shape, sleeves, garment pattern and occlusion. Separate technical completion, guard rejection and human acceptance. Review identity, pose/body shape, sleeve/neck, background, garment detail and reference coverage.
+Paired reference truth can support SSIM/LPIPS with alignment assumptions; FID concerns distribution-level comparison and depends on a suitable sample, not one photo accuracy. Unpaired previews often need blinded human garment-fidelity review. Any chosen metric must match the question and its failure modes.
+
+42. Train validation calibration aur test ka farq
+Training fits weights. Validation helps select settings. Calibration adjusts probabilities on a separate set. Final testing estimates performance on unseen held-out participants. Reusing test results repeatedly to tune settings leaks information.
+Keep the same person and near-duplicate photo variants out of different splits. For product generalization, consider garment-disjoint tests too. Record model version, code fingerprint, dataset snapshot, chosen parameters, rejected cases and latency. A benchmark from an old version cannot silently become evidence for a changed version.
+
+43. Ab tak kya actual test hua aur kya nahi
+Day 1/2 records selected real GPU app demos for 3 tops and 3 bottoms, plus guard and browser checks; some quality limitations remained. Day 3 records a 20-item full-outfit initial cohort with one source per item, 19 outputs and one rejection, followed by 3 selected real app-flow demos on v58.
+This is not every person times every product. Team final visual approval remained pending in those status files. The current QR task adds real public browser transport checks and user-confirmed phone opening over cellular. Browser kiosk handover was automated with a mocked GPU; physical tablet validation is not confirmed. Historical counts are snapshot facts, not permanent live inventory counts.
+
+44. Evidence strong kaise banayein
+For each claim show the matching artifact: code for behavior, test output for regression, exact source-reference-result boards for appearance, independent held-out fitting results for sizing, and real order/return observations for business outcomes.
+Avoid using many passing software tests as a substitute for image quality. Add human rubric scores with named scope, reviewer count, disagreements and acceptance thresholds. Mention sample selection and exclusions so the panel can judge generalization honestly.
+
+
+DATABASE FIREBASE PRIVACY AUR SECURITY
+
+45. Database kya hai aur Firebase kyun nahi
+The current default local store is SQLite: instance/aifit.sqlite3. A documents table stores collection, ID and JSON body with a composite key. Private image files are separate under instance/images, with metadata stored in the database.
+SQLite simplifies the single-laptop prototype, backup and local persistence. storage.py also has a Firestore adapter and auth has a Firebase option, but available code is not proof they are the current live services. SQLite uses SQL storage even though records contain JSON; do not call it MongoDB.
+
+46. Firebase par shift karne se kya farq hoga
+It is possible but is a migration project: credentials, document export/import, query/index behavior, auth identity mapping, access controls, data consistency, images/object storage, cost limits and integration tests need attention.
+Changing the database does not host the GPU or make the laptop API always available. Firestore metadata also does not automatically move image files to cloud storage. Current retailer charts, user IDs and ownership must survive migration.
+
+47. Photos kitni der save rehti hain
+Personal uploads and generated looks have a 24-hour access/history expiry rule. Media routes check owner authentication and expiry. There is a cleanup-photos command to remove expired non-garment files and records.
+Access expiry is not the same as guaranteed physical deletion at exactly 24 hours. A scheduled cleanup and its logs must be verified before promising automatic disk deletion. History reuse checks owner and expiry. Retailer garment images are a separate public-catalog class.
+
+48. Authentication authorization CSRF kya hain
+Authentication identifies the user; authorization checks their right to a store, image or job. The app uses password hashes, session cookies, owner checks, and a CSRF token header on state-changing requests. The public backend sets secure cookies.
+A random image ID is not enough protection; ownership is checked. The GPU service also uses a server-held bearer key. Security controls reduce specific risks; no full penetration-test, regulatory-compliance or zero-risk claim is established.
+
+49. Ngrok se photos guzarti hain to privacy local kaise
+Inference runs on the laptop, but remote browser uploads and generated responses travel through Vercel/ngrok infrastructure. We must describe this network path honestly instead of claiming no third party handles the transport.
+Consent, HTTPS, least access, secrets outside source, protected media and retention policy matter. Production also needs provider review, secure storage/backups, rate limiting and operational monitoring. Never display a GPU key, ngrok token, password or real private customer photo during viva.
+
+
+DEPLOYMENT QR KIOSK AUR AVAILABILITY
+
+50. Vercel par deploy hai to laptop kyun chahiye
+Vercel hosts the frontend and a published public catalog with garment thumbnails. Those browsing pages remain available when the laptop is off. Live API requests still go through the fixed ngrok endpoint to our laptop; private accounts, history, analytics and inventory editing need that backend.
+The offline catalog is a read-only deployment snapshot, not a live cloud database. Product, price and access-setting changes require republishing to update that offline copy; the online API enforces the current switch. Offline photo selection stays in the browser and Generate shows an offline message. To make private services and live writes independently available, migrate the API and persistent storage to always-on infrastructure; that further migration is not complete.
+
+51. Mobile data QR ab kaise chal raha hai
+The QR now encodes the public HTTPS Vercel store URL rather than 127.0.0.1 or a LAN IP. The user confirmed the ABDUR REHMAN store opened with Wi-Fi off on mobile data.
+127.0.0.1 means the device itself, so the old QR tried to open a server on the phone. sharing.py validates a trusted public origin persisted in public-site.json; request Host headers cannot decide the shared URL. Replace old printed QR codes. Fixed public URL removes same-Wi-Fi dependence, but does not remove backend uptime dependence.
+
+52. Kiosk mode aur access switch kya karte hain
+A retailer can pause customer access. Kiosk mode offers a shared-device flow; ending a session should sign out and clear local session UI before the next shopper. Backend ownership still prevents the next account from reading prior private history.
+Automated isolated phone/tablet flows tested pause/resume and customer handover with a mocked GPU. A physical tablet and real kiosk rehearsal remain separate checks. The store access switch controls application access; it does not power off the laptop or guarantee every already-running GPU request is cancelled.
+
+53. Permanent free link ka matlab permanent free service hai
+No. A stable domain is an address. Actual availability depends on hosting, API, storage, GPU, tunnel/account status and internet. Free-tier quotas and terms can change.
+For an industry deployment define service ownership, usage limits, uptime monitoring, backups, GPU budget and incident handling. We cannot promise a forever-free unrestricted commercial service from a free address.
+
+
+ANALYTICS BUSINESS FEASIBILITY AUR LIMITATIONS
+
+54. Analytics mein ML use ho raha hai ya counters
+Current analytics primarily aggregate store-scoped events: try-ons, failures, size recommendations, product/category popularity, recorded sales/returns and linked conversion. They support descriptive analysis.
+They are not an established demand-forecasting model or causal sales-uplift model. Customer preference categories are derived from observed interaction counts, with pseudonymous store-scoped customer keys; raw body measurements are not retained in those analytics events.
+
+55. Conversion return reduction aur sales value kaise explain karein
+A linked conversion counts unique try-on events connected to recorded sales, divided by relevant try-ons, with the selected date window and store scope. Recorded value comes from captured amounts; manually entered events are not independently verified bank payments.
+Displayed demo sales preview is separately flagged as demo and excluded from real conversion event storage. Do not present it as earned revenue. Return reduction needs a valid comparable baseline and observation period; correlation alone does not establish that AI-FIT caused the change.
+
+56. No payment checkout likha hai lekin Buy orders bhi hain
+There is a recorded buy-intent/order or sale-event path in the current analytics code. That is different from an integrated payment gateway or full commerce checkout with settlement and fulfillment.
+Explain the exact demonstrated behavior. Avoid saying the prototype has no order-related events at all, or that it provides production payment processing. Analytics is only as reliable as its event capture and retailer records.
+
+57. Economic feasibility ROI aur cost ka jawab
+Reusing an existing laptop and pretrained assets makes a controlled prototype affordable, but not cost-free. Costs include GPU hardware/depreciation or hosting, electricity, internet, maintenance, storage, support and usage-dependent services.
+Use retailer pilot numbers for ROI: attributable margin gains and saved returns/handling costs minus operating cost. Do not invent monthly bills or percentage return reduction. A proposed subscription/per-store/per-use model is a business hypothesis until validated.
+
+58. Sab se important remaining limitations kya hain
+Unseen-image robustness and exact garment detail are not guaranteed; complex layering and transparent sleeves remain difficult. Sizing lacks independent physical-fitting accuracy. Single-GPU bounded concurrency limits capacity; API/data still depend on the laptop.
+Team visual sign-off, physical kiosk rehearsal, independent fit data, reliable always-on hosting, production load/security testing and a retailer outcome pilot are distinct remaining work. A polished demo does not imply commercial readiness.
+
+
+MEETING REHEARSAL AUR DIFFICULT FOLLOW UPS
+
+59. Ten minute demonstration ka order
+Minute 0 to 1: problem, users and honest scope. 1 to 2: architecture and three modules. 2 to 4: start one reviewed try-on and explain progress/queue. While it runs, 4 to 6: size chart and recommendation. 6 to 7: result and private history. 7 to 8: analytics and QR. 8 to 9: evidence and limitations. 9 to 10: roles and next stage.
+Keep a reviewed input/reference pair, mobile QR, pre-opened evidence and a backup result/video ready. If using a prerecorded result, label it as recorded. Check model and tunnel before the meeting; do not consume demo time loading checkpoints or debugging a new outfit.
+
+60. Agar demo fail ho ya slow ho to kya bolna
+The service is currently waiting or unavailable; we will show the recorded test evidence while we check the relevant component. This preview is approximate and we do not mark an unsaved or rejected result as complete.
+Diagnose by layer: frontend URL, public API/tunnel, auth, GPU health/admission, input guard, inference, save. Read the error and logs instead of promising an arbitrary countdown. Use a backup honestly; do not call a prior output a new live generation.
+
+61. Panel kahe aapne sirf API jori hai
+We used pretrained model components openly. Our work is the end-to-end application and adaptation around them: validated input, reference-aware routing, region preservation, bounded admission, authenticated job tracking, private history, chart explanations, scoped analytics and real mobile access.
+Show one code path, one failure case and its regression test. Explain what the base model does and what our code adds. Do not overstate novelty or conceal external tools and assets.
+
+62. Kal tak better result ka kya plan bata sakte hain
+Short-term demonstration: reviewed cases, team visual approval, physical rehearsal and reliable startup with backup evidence. Medium-term: independent fitting labels, reference-specific visual benchmark and clearer failure coverage. Production: durable jobs, independent API/storage and capacity/security evaluation.
+Commit only to work supported by schedule and evidence. Do not promise every outfit on every photo, exact detail preservation, fixed 20-second latency, 100 percent accuracy or limitless simultaneous customers.
+
+63. Har answer ka reusable structure
+State the current fact. Explain why it was chosen. Give the matching evidence. State the limitation. Describe a measurable next step if asked.
+Example: We use one GPU render at a time to protect VRAM. The lock and two-waiter admission are in local_windows.py. This supports controlled low-volume demos, not 100 concurrent renders. We would load-test a queued worker design before claiming that scale.
+
+Current application behavior: app.py; storage.py; sizing.py; analytics.py; sharing.py
+Current GPU implementation: gpu_service/local_windows.py; deco_backend.py; fashn_backend.py; preprocessing.py; clothing_mask.py; pose_geometry.py
+Offline sizing experiment settings: train_size.py
+Original 137 plus 55 evidence: output/evaluation-2026-12-08/Evaluation_Evidence.json dated 2026-12-03
+Selected tops and bottoms evidence: reports/DAY1_DAY2_STATUS.json dated 2026-12-05
+Full outfit evidence: reports/DAY3_STATUS.json dated 2026-12-05
+QR and physical phone evidence: reports/MOBILE_QR_STATUS.json; instance/mobile-qr-live-check.json
+Size chart provenance in repository: datasets/pakistan_charts/verified_presets.json
+DeCo official implementation: https://github.com/Levinna/DeCo-VTON
+FASHN official implementation: https://github.com/fashn-AI/fashn-vton-1.5
+FASHN research overview: https://fashn.ai/research/vton-1-5
+NVIDIA StyleGAN2 ADA implementation: https://github.com/NVlabs/stylegan2-ada-pytorch

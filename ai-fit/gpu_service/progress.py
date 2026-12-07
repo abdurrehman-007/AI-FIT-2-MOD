@@ -3,6 +3,9 @@ import threading
 import time
 from collections import OrderedDict
 
+class GenerationCancelled(Exception):
+    pass
+
 
 class Progress:
     def __init__(self, clock=time.monotonic, capacity=128, ttl=1200):
@@ -15,7 +18,9 @@ class Progress:
             now=self.clock()
             for old,row in list(self.rows.items()):
                 if now-row['updated']>self.ttl:del self.rows[old]
-            if key in self.rows:raise ValueError('Duplicate progress identifier')
+            if key in self.rows:
+                if self.rows[key].get('cancel_requested'):raise GenerationCancelled('Generation stopped.')
+                raise ValueError('Duplicate progress identifier')
             # Never evict a running request just to admit another tracker.
             if len(self.rows)>=self.capacity:
                 finished=next((k for k,r in self.rows.items() if r['status']!='running'),None)
@@ -26,6 +31,7 @@ class Progress:
 
     def update(self, key, stage, percent, remaining=None, **extra):
         if not key:return
+        self.check_cancelled(key)
         with self.lock:
             row=self.rows.get(key)
             if row is None or row['status']!='running':return
@@ -38,8 +44,29 @@ class Progress:
         with self.lock:
             row=self.rows.get(key)
             if row is not None:
-                row.update(status='complete' if ok else 'failed',stage='complete' if ok else 'failed',
-                    percent=100 if ok else row['percent'],updated=self.clock(),eta=None)
+                cancelled=row.get('cancel_requested',False)
+                state='cancelled' if cancelled else 'complete' if ok else 'failed'
+                row.update(status=state,stage=state,percent=100 if ok and not cancelled else row['percent'],updated=self.clock(),eta=None)
+
+    def cancel(self,key):
+        if not key:return False
+        with self.lock:
+            row=self.rows.get(key)
+            if row is None:
+                if len(self.rows)>=self.capacity:
+                    old=next((k for k,r in self.rows.items() if r['status']!='running'),None)
+                    if old is None:return False
+                    del self.rows[old]
+                now=self.clock();row=dict(started=now,updated=now,stage='cancelled',status='cancelled',percent=0,eta=None)
+                self.rows[key]=row
+            elif row['status'] not in ('running','cancelled'):return False
+            row.update(cancel_requested=True,updated=self.clock(),eta=None)
+            return True
+
+    def check_cancelled(self,key):
+        if not key:return
+        with self.lock:
+            if self.rows.get(key,{}).get('cancel_requested'):raise GenerationCancelled('Generation stopped.')
 
     def snapshot(self, key):
         with self.lock:
@@ -47,7 +74,7 @@ class Progress:
             if row is None or self.clock()-row['updated']>self.ttl:return None
             now=self.clock();elapsed=(now if row['status']=='running' else row['updated'])-row['started']
             remaining=None if row['eta'] is None else max(0,row['eta']-now)
-            return dict(stage=row['stage'],status=row['status'],percent=round(row['percent']),
+            return dict(stage='cancelling' if row.get('cancel_requested') and row['status']=='running' else row['stage'],status=row['status'],percent=round(row['percent']),
                 elapsed_seconds=round(elapsed,1),remaining_seconds=None if remaining is None else round(remaining,1),
                 estimated_total_seconds=None if remaining is None else round(elapsed+remaining,1),
                 estimated=True,attempt=row.get('attempt',1))
@@ -55,6 +82,7 @@ class Progress:
     def steps(self, key, total, start_percent, end_percent, tail=7, synchronize=None, initial_rate=None, stage='generating'):
         started=self.clock();last=[started-2];anchor=[None,None]
         def notify(done, count):
+            self.check_cancelled(key)
             now=self.clock()
             if done<count and now-last[0]<1:return
             if synchronize is not None:synchronize()

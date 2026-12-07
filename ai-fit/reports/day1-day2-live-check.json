@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-05",
+  "public_url": "https://ai-fit-2-mod.vercel.app",
+  "deployment_id": "dpl_J3gPkP5GepeyspEqAKDCDLkwm6N9",
+  "checks": [
+    {
+      "path": "/",
+      "status": 200
+    },
+    {
+      "path": "/api/bootstrap",
+      "status": 200
+    },
+    {
+      "path": "/api/products?store=demo",
+      "status": 200
+    },
+    {
+      "path": "/api/tryon-history",
+      "status": 401
+    },
+    {
+      "path": "/media/0000000000000000000000000000",
+      "status": 404
+    }
+  ],
+  "deployed_js_matches_source": true,
+  "gpu_ready": true,
+  "gpu_busy": false,
+  "preprocessing_version": "upper-repair-v52",
+  "source_fingerprint": "469f9dd48d6a8c05141b2ff9204203a59ee5d54c11b4819e435e9dcbfbe3c82e",
+  "note": "Generation/jobs/history were separately tested against the real local GPU in an isolated database. No claim of successful production-account login is made."
+}

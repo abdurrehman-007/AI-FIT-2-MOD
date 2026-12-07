@@ -1,0 +1,7 @@
+{
+  "site": "https://ai-fit-2-mod.vercel.app",
+  "live_picker": true,
+  "guest_denied_private_activity": true,
+  "offline_mobile_sizing": true,
+  "browser_errors": []
+}

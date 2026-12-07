@@ -1,0 +1,24 @@
+{
+  "status": "passed",
+  "network": "Real public HTTPS; no mocked routing",
+  "results": [
+    {
+      "device_emulation": "iPhone 13",
+      "status": "passed",
+      "https_host": "ai-fit-2-mod.vercel.app",
+      "correct_store": true,
+      "no_horizontal_overflow": true,
+      "no_localhost_requests": true,
+      "browser_errors": []
+    },
+    {
+      "device_emulation": "iPad Mini",
+      "status": "passed",
+      "https_host": "ai-fit-2-mod.vercel.app",
+      "correct_store": true,
+      "no_horizontal_overflow": true,
+      "no_localhost_requests": true,
+      "browser_errors": []
+    }
+  ]
+}

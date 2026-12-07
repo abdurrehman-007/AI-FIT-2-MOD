@@ -1,0 +1,6 @@
+{
+  "status": "passed",
+  "late_history_cannot_restore_login": true,
+  "sign_in_available_after_end_session": true,
+  "gpu": "mocked isolated fixture"
+}

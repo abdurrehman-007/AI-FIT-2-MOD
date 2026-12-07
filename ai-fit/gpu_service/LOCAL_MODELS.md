@@ -2,8 +2,14 @@
 
 The Windows service selects FASHN for upper garments when its pinned source,
 dependencies and weights are installed. Otherwise `auto` selects DeCo. Lower
-and full outfits retain DeCo when installed; FASHN's upper repairs do not
-silently replace their established renderer. `AIFIT_ENGINE` accepts
+and full outfits retain DeCo when installed, except for the exact reviewed
+lower references in `garment_backends.json` (dress pants, jeans and green
+sweatpants). Those use FASHN in auto mode when installed, after direct
+comparisons exposed colour leakage in the DeCo cases. Local
+`instance/garment-backends.json` overrides packaged calibrations. This is a
+reference-specific selection, not proof that every source photo will work.
+Both calibration files are included in runtime audit fingerprints.
+`AIFIT_ENGINE` accepts
 `auto`, `fashn`, `deco` or `catvton` for an explicit selection.
 
 From the application directory:

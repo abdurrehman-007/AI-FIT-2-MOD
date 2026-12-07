@@ -1,0 +1,24 @@
+{
+  "status": "passed",
+  "pages": [
+    {
+      "page": "Day3_Report.html",
+      "images": 3,
+      "local_links_exist": true,
+      "team_verdicts": "pending"
+    },
+    {
+      "page": "Day3_Demo_Review.html",
+      "images": 3,
+      "local_links_exist": true,
+      "team_verdicts": "pending"
+    },
+    {
+      "page": "all-v56-fashn/review.html",
+      "images": 19,
+      "local_links_exist": true,
+      "team_verdicts": "pending"
+    }
+  ],
+  "browser_errors": []
+}

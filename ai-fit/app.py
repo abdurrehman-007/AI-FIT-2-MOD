@@ -39,14 +39,18 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.security import generate_password_hash, check_password_hash
 from analytics import extra_analytics
 from storage import Store
+from sharing import share_origin
 from sizing import DEFAULT_CHART, DEFAULT_CHARTS, SIZES, measurements, recommend, store_charts, validate_charts, chart_fields
 
 
 def create_app(test_config=None):
     app = Flask(__name__)
-    app.config.update(DATA_DIR=os.getenv('DATA_DIR',str(ROOT/'instance')), STORAGE_BACKEND=os.getenv('STORAGE_BACKEND','sqlite'), AUTH_BACKEND=os.getenv('AUTH_BACKEND','local'), MAX_CONTENT_LENGTH=12*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=os.getenv('COOKIE_SECURE','0')=='1', PERMANENT_SESSION_LIFETIME=timedelta(hours=12), CATVTON_URL=os.getenv('CATVTON_URL',''), CATVTON_API_KEY=os.getenv('CATVTON_API_KEY',''), MODEL_PATH=os.getenv('SIZE_MODEL_PATH',str(ROOT/'models'/'size.joblib')), PUBLIC_URL=os.getenv('PUBLIC_URL','http://127.0.0.1:5000'))
+    # Keep the 12-hour login window fixed: late read-only history/progress
+    # responses must not refresh an old authenticated cookie after logout.
+    app.config.update(DATA_DIR=os.getenv('DATA_DIR',str(ROOT/'instance')), STORAGE_BACKEND=os.getenv('STORAGE_BACKEND','sqlite'), AUTH_BACKEND=os.getenv('AUTH_BACKEND','local'), MAX_CONTENT_LENGTH=12*1024*1024, SESSION_REFRESH_EACH_REQUEST=False, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=os.getenv('COOKIE_SECURE','0')=='1', PERMANENT_SESSION_LIFETIME=timedelta(hours=12), CATVTON_URL=os.getenv('CATVTON_URL',''), CATVTON_API_KEY=os.getenv('CATVTON_API_KEY',''), MODEL_PATH=os.getenv('SIZE_MODEL_PATH',str(ROOT/'models'/'size.joblib')), PUBLIC_URL=os.getenv('PUBLIC_URL','http://127.0.0.1:5000'))
     if test_config:
         app.config.update(test_config)
+    app.config.setdefault('PUBLIC_SHARE_URL',os.getenv('PUBLIC_SHARE_URL',''))
     data_dir = Path(app.config['DATA_DIR'])
     data_dir.mkdir(parents=True,exist_ok=True)
     (data_dir/'images').mkdir(exist_ok=True)
@@ -61,6 +65,43 @@ def create_app(test_config=None):
     db = Store(data_dir,app.config['STORAGE_BACKEND'])
     app.store = db
     generation_slots=BoundedSemaphore(4)
+    deployment=db.get('settings','deployment') or {}
+    single_store_id=deployment.get('single_store_id')
+    master_uid=deployment.get('master_uid')
+
+    def is_master(account):
+        return bool(account and (account['id']==master_uid if single_store_id else account.get('store')))
+
+    def request_gpu_cancel(request_id):
+        if not app.config['CATVTON_URL']:return False
+        import requests
+        try:
+            response=requests.post(app.config['CATVTON_URL'].rstrip('/')+'/cancel/'+request_id,
+                headers={'Authorization':'Bearer '+app.config['CATVTON_API_KEY']},timeout=(2,3))
+            return response.status_code==200
+        except requests.RequestException:return False
+
+    def cleanup_customer_session(account):
+        token=session.get('photo_session')
+        if token:db.put('ended_photo_sessions',token,{'id':token,'ended':time.time()})
+        for job in db.all('tryon_jobs'):
+            if job.get('owner')==account['id'] and (not job.get('photo_session') or job.get('photo_session')==token):
+                if db.compare_update('tryon_jobs',job['id'],'status','running',{'status':'cancelled','finished':time.time()}):
+                    Thread(target=request_gpu_cancel,args=(job['id'],),daemon=True).start()
+        for row in db.all('images'):
+            if row.get('owner')==account['id'] and row.get('kind')!='garment' and (not row.get('photo_session') or row.get('photo_session')==token):
+                (data_dir/'images'/row['id']).unlink(missing_ok=True);db.delete('images',row['id'])
+
+    cleanup_clock=[0.]
+    def cleanup_expired_photos():
+        for ended in db.all('ended_photo_sessions'):
+            if ended.get('ended',0)<time.time()-86400:db.delete('ended_photo_sessions',ended['id'])
+        for row in db.all('images'):
+            if row.get('kind')!='garment' and row.get('created',time.time())<time.time()-86400:
+                try:
+                    (data_dir/'images'/row['id']).unlink(missing_ok=True);db.delete('images',row['id'])
+                except OSError:app.logger.warning('Expired photo cleanup will be retried.')
+        cleanup_clock[0]=time.monotonic()
 
     def chart_references():
         return {p['id']:p for p in json.loads((ROOT/'datasets/pakistan_charts/verified_presets.json').read_text(encoding='utf-8'))}
@@ -76,13 +117,16 @@ def create_app(test_config=None):
         chart=validate_charts({**DEFAULT_CHARTS,**preset['charts']})[product['category']]
         return {k:preset[k] for k in ('id','name','source_url','verified_on','population','limitations')} | {'chart':chart}
     demo = {'id':'demo','name':'AI-FIT Studio','owner':None,'chart':DEFAULT_CHART,'charts':DEFAULT_CHARTS,'chart_status':'illustrative','baseline_orders':0,'baseline_returns':0}
-    db.create('stores','demo',demo)
+    if not single_store_id:db.create('stores','demo',demo)
     for i,(name,category,color,price) in enumerate([('Everyday cotton shirt','upper','#d9ddd3',3290),('Midnight tailored shirt','upper','#292f3b',4490),('Sand relaxed kurta','overall','#b7a58d',5290),('Indigo straight trousers','lower','#455c77',3990)]):
         pid = 'demo-'+str(i)
-        db.create('products',pid,{'id':pid,'store':'demo','sku':pid,'name':name,'category':category,'color':color,'price':price,'sizes':SIZES,'stock':25,'image':'','sample':True,'active':True})
+        if not single_store_id:db.create('products',pid,{'id':pid,'store':'demo','sku':pid,'name':name,'category':category,'color':color,'price':price,'sizes':SIZES,'stock':25,'image':'','sample':True,'active':True})
 
     def user():
         account = db.get('users',session.get('uid','_'))
+        token=session.get('photo_session')
+        if token and db.get('ended_photo_sessions',token):return None
+        if single_store_id and account and not is_master(account) and not token:return None
         if account and session.get('password_version') == account.get('password_version'):
             return account
 
@@ -96,6 +140,7 @@ def create_app(test_config=None):
 
     def owned_store():
         u = user()
+        if single_store_id and not is_master(u):abort(403,description='Master account required.')
         st = db.get('stores',u.get('store','_')) if u else None
         if not st or st['owner'] != u['id']:
             abort(403,description='Retailer access required.')
@@ -112,6 +157,12 @@ def create_app(test_config=None):
     def require_store_access(st):
         if not store_access(st)['allowed']:
             abort(403,description='This store has paused customer access. Please ask the retailer to turn it on.')
+
+    def store_share_links(sid):
+        origin=share_origin(data_dir,app.config['PUBLIC_SHARE_URL'],app.config['PUBLIC_URL'])
+        suffix='?store='+quote(sid,safe='')
+        return dict(share_url=origin,mobile_url=origin+'/'+suffix if origin else None,
+                    kiosk_url=origin+'/kiosk'+suffix if origin else None)
 
     def event(kind,store,**extra):
         if kind == 'tryon' and user():
@@ -139,13 +190,19 @@ def create_app(test_config=None):
             raise ValueError('The uploaded file is not a valid JPEG or PNG.')
 
     def save_image(content,kind,owner):
+        token=session.get('photo_session')
+        if kind!='garment' and token and db.get('ended_photo_sessions',token):raise ValueError('This photo session has ended. Sign in again.')
         key = uuid.uuid4().hex
         (data_dir/'images'/key).write_bytes(content)
-        db.put('images',key,{'id':key,'kind':kind,'owner':owner,'created':time.time()})
+        db.put('images',key,{'id':key,'kind':kind,'owner':owner,'created':time.time(),**({'photo_session':session.get('photo_session')} if kind!='garment' else {})})
+        if kind!='garment' and token and db.get('ended_photo_sessions',token):
+            (data_dir/'images'/key).unlink(missing_ok=True);db.delete('images',key)
+            raise ValueError('This photo session has ended. Sign in again.')
         return key
 
     @app.before_request
     def csrf():
+        if time.monotonic()-cleanup_clock[0]>300:cleanup_expired_photos()
         if 'csrf' not in session:
             session['csrf']=secrets.token_urlsafe(32)
         if request.method in ('POST','PUT','DELETE','PATCH') and not secrets.compare_digest(request.headers.get('X-CSRF-Token',''),session['csrf']):
@@ -167,6 +224,7 @@ def create_app(test_config=None):
     @app.errorhandler(404)
     @app.errorhandler(413)
     @app.errorhandler(429)
+    @app.errorhandler(503)
     def error(e):
         return jsonify(error='File too large. Maximum upload is 12 MB.' if e.code==413 else e.description),e.code
 
@@ -186,12 +244,15 @@ def create_app(test_config=None):
     @app.get('/api/bootstrap')
     def bootstrap():
         u = user()
-        return jsonify(csrf=session['csrf'],user={k:v for k,v in u.items() if k not in ('password','password_version')} if u else None,stores=[{'id':s['id'],'name':s['name']} for s in db.all('stores')],tryon_ready=bool(app.config['CATVTON_URL']),model_ready=False,auth_backend=app.config['AUTH_BACKEND'],public_url=app.config['PUBLIC_URL'])
+        public_user={k:v for k,v in u.items() if k not in ('password','password_version')} if u else None
+        if public_user:public_user['role']='master' if is_master(u) else 'customer'
+        return jsonify(csrf=session['csrf'],user=public_user,stores=[{'id':st['id'],'name':st['name']} for st in db.all('stores') if not single_store_id or st['id']==single_store_id],default_store=single_store_id,tryon_ready=bool(app.config['CATVTON_URL']),model_ready=False,auth_backend=app.config['AUTH_BACKEND'],public_url=app.config['PUBLIC_URL'],share_url=share_origin(data_dir,app.config['PUBLIC_SHARE_URL'],app.config['PUBLIC_URL']))
 
     def establish(u):
         session.clear()
-        session.update(uid=u['id'],csrf=secrets.token_urlsafe(32),password_version=u.get('password_version'))
+        session.update(uid=u['id'],csrf=secrets.token_urlsafe(32),password_version=u.get('password_version'),photo_session=secrets.token_hex(16))
         session.permanent=True
+        if single_store_id and not is_master(u):event('login',single_store_id,account=u['id'])
         return jsonify(ok=True)
 
     reset_tokens = URLSafeTimedSerializer(app.secret_key, salt='aifit-password-reset')
@@ -263,6 +324,8 @@ def create_app(test_config=None):
     @app.post('/api/auth/<action>')
     def auth(action):
         if action=='logout':
+            account=user()
+            if account and not is_master(account):cleanup_customer_session(account)
             session.clear()
             return jsonify(ok=True)
         body = request.get_json() or {}
@@ -332,6 +395,7 @@ def create_app(test_config=None):
     @require_user
     def new_store():
         u=user()
+        if single_store_id and not is_master(u):abort(403,description='Only the master account can manage this store.')
         if u.get('store'):
             raise ValueError('You already have a store.')
         name=str((request.get_json() or {}).get('name','')).strip()[:80]
@@ -347,7 +411,8 @@ def create_app(test_config=None):
 
     @app.get('/api/products')
     def products():
-        sid=request.args.get('store','demo')
+        sid=request.args.get('store') or single_store_id or 'demo'
+        if single_store_id and sid!=single_store_id:abort(404,description='Store not found.')
         st=db.get('stores',sid)
         public={k:st[k] for k in ('id','name','chart')} if st else None
         if public is not None:
@@ -387,7 +452,7 @@ def create_app(test_config=None):
         reference_view=body.get('reference_view',(previous or {}).get('reference_view','front'))
         if reference_view not in ('front','back'):
             raise ValueError('Choose front or back for the garment reference photo.')
-        sleeve_length=(body.get('sleeve_length') or (previous or {}).get('sleeve_length','auto')) if category=='upper' else 'auto'
+        sleeve_length=(body.get('sleeve_length') or (previous or {}).get('sleeve_length','auto')) if category in ('upper','overall') else 'auto'
         surface=body.get('surface') or (previous or {}).get('surface','auto')
         if sleeve_length not in ('auto','short','long') or surface not in ('auto','plain','patterned'):
             raise ValueError('Choose a valid sleeve length and garment pattern.')
@@ -405,7 +470,9 @@ def create_app(test_config=None):
         color=str(body.get('color','#c9d1ce'))
         if len(color)!=7 or color[0]!='#' or any(c not in '0123456789abcdefABCDEF' for c in color[1:]):
             raise ValueError('Color must be a hex value such as #334455.')
-        return {'id':pid or sid+'-'+hashlib.sha256(sku.encode()).hexdigest()[:24],'store':sid,'sku':sku,'name':name,'category':category,'upper_length':upper_length,'size_chart_profile':size_profile,'reference_view':reference_view,'sleeve_length':sleeve_length,'surface':surface,'sizes':sizes,'price':round(price,2),'stock':stock,'image':image,'color':color,'sample':False,'active':True}
+        audience=body.get('audience',(previous or {}).get('audience','unisex'))
+        if audience not in ('male','female','unisex'):raise ValueError('Choose Male, Female or Unisex clothing.')
+        return {'id':pid or sid+'-'+hashlib.sha256(sku.encode()).hexdigest()[:24],'store':sid,'sku':sku,'name':name,'category':category,'audience':audience,'upper_length':upper_length,'size_chart_profile':size_profile,'reference_view':reference_view,'sleeve_length':sleeve_length,'surface':surface,'sizes':sizes,'price':round(price,2),'stock':stock,'image':image,'color':color,'sample':False,'active':True}
 
     @app.post('/api/products')
     @require_user
@@ -449,7 +516,7 @@ def create_app(test_config=None):
 
     @app.get('/api/inventory/template')
     def template():
-        return send_file(io.BytesIO(b'sku,name,category,price,stock,sizes,color,image,upper_length,reference_view,sleeve_length,surface\nK001,Cotton Kurta,overall,4990,20,XS|S|M|L|XL|XXL,#b7a58d,,standard,front,auto,auto\n'),mimetype='text/csv',as_attachment=True,download_name='aifit-inventory.csv')
+        return send_file(io.BytesIO(b'sku,name,category,price,stock,sizes,color,image,upper_length,reference_view,sleeve_length,surface,audience\nK001,Cotton Kurta,overall,4990,20,XS|S|M|L|XL|XXL,#b7a58d,,standard,front,auto,auto,unisex\n'),mimetype='text/csv',as_attachment=True,download_name='aifit-inventory.csv')
 
     @app.post('/api/uploads')
     @require_user
@@ -458,10 +525,14 @@ def create_app(test_config=None):
         if kind not in ('person','garment'): raise ValueError('Invalid image type.')
         if kind=='garment': owned_store()
         elif request.form.get('consent')!='true': raise ValueError('Confirm you have permission to use this photo.')
+        audience=request.form.get('wearer_audience','')
+        if kind=='person' and (single_store_id or audience) and audience not in ('male','female'):
+            raise ValueError('Select Male or Female clothing preference for this photo.')
         file=request.files.get('file')
         if not file: raise ValueError('Choose a JPEG or PNG.')
         key=save_image(image_bytes(file.stream),kind,user()['id'])
-        return jsonify(id=key,url='/media/'+key)
+        if kind=='person' and audience:db.update_fields('images',key,{'wearer_audience':audience})
+        return jsonify(id=key,url='/media/'+key,wearer_audience=audience or None)
 
     @app.get('/media/<key>')
     def media(key):
@@ -520,9 +591,11 @@ def create_app(test_config=None):
         path=data_dir/'images'/key
         if not path.is_file():abort(404)
         new_key=save_image(path.read_bytes(),'person',user()['id'])
+        original=row if row.get('wearer_audience') else db.get('images',row.get('source_photo','')) or {}
+        if original.get('wearer_audience'):db.update_fields('images',new_key,{'wearer_audience':original['wearer_audience']})
         # Reusing a result does not silently extend its photo-retention window.
         db.update_fields('images',new_key,{'source_result':key,'created':row['created']})
-        response=jsonify(id=new_key,url='/media/'+new_key,source_result=key,expires_at=row['created']+86400)
+        response=jsonify(id=new_key,url='/media/'+new_key,source_result=key,wearer_audience=original.get('wearer_audience'),expires_at=row['created']+86400)
         response.headers['Cache-Control']='private, no-store'
         return response
 
@@ -552,6 +625,33 @@ def create_app(test_config=None):
         event('size',p['store'],product=p['id'],size=result['size'],segment=segment,category=p['category'])
         return jsonify(result)
 
+    @app.post('/api/tryon-cancel/<request_id>')
+    @require_user
+    def cancel_tryon(request_id):
+        job=db.get('tryon_jobs',request_id)
+        if not job or job.get('owner')!=user()['id']:abort(404)
+        if job['status']=='complete':return jsonify(status='complete',result=job.get('result'))
+        changed=db.compare_update('tryon_jobs',request_id,'status','running',{'status':'cancelled','finished':time.time()})
+        if not changed and job['status']!='cancelled':return jsonify(status=job['status'])
+        sent=request_gpu_cancel(request_id)
+        return jsonify(status='cancelled',gpu_cancel_requested=sent)
+
+    @app.get('/api/generation-status')
+    def generation_status():
+        """Public readiness only. Never expose GPU credentials or model internals."""
+        ready=False
+        if app.config['CATVTON_URL']:
+            import requests
+            try:
+                response=requests.get(app.config['CATVTON_URL'].rstrip('/')+'/health',timeout=(2,3))
+                health=response.json()
+                ready=(response.status_code==200 and health.get('ready') is True) or (response.status_code==503 and health.get('busy') is True and health.get('cancellation_supported') is True)
+            except (requests.RequestException,ValueError,AttributeError):
+                pass
+        response=jsonify(ready=ready)
+        response.headers['Cache-Control']='no-store'
+        return response
+
     @app.post('/api/tryon')
     @require_user
     def tryon():
@@ -565,24 +665,36 @@ def create_app(test_config=None):
         asset=db.get('images',str(body.get('photo','')))
         if not p or not p['active'] or not p.get('image'): raise ValueError('Select a product with a real garment image.')
         if not asset or asset['owner']!=user()['id'] or asset['kind']!='person' or asset['created']<time.time()-86400: raise ValueError('Upload a new photo first.')
+        preference=asset.get('wearer_audience')
+        audience=p.get('audience','unisex')
+        if single_store_id and preference not in ('male','female'):
+            raise ValueError('Choose a clothing preference and upload your photo again.')
+        if audience!='unisex' and audience!=preference:
+            raise ValueError('This garment does not match the clothing preference selected for your photo. Choose a matching or unisex garment.')
         request_id=body.get('request_id') or secrets.token_hex(16)
         if not isinstance(request_id,str) or len(request_id)!=32 or any(c not in '0123456789abcdef' for c in request_id):
             raise ValueError('Invalid generation identifier.')
         for old in db.all('tryon_jobs'):
             if old.get('created',0)<time.time()-3600:db.delete('tryon_jobs',old['id'])
-        job=dict(id=request_id,owner=user()['id'],created=time.time(),status='running')
+        job=dict(id=request_id,owner=user()['id'],photo_session=session.get('photo_session'),created=time.time(),status='running')
         if not db.create('tryon_jobs',request_id,job):return jsonify(error='This generation has already been submitted.'),409
         def finish_job(status,result=None,error=None):
-            job.update(status=status,finished=time.time())
-            if result is not None:job['result']=result
-            if error is not None:job['error']=error
-            db.put('tryon_jobs',request_id,job)
+            fields=dict(status=status,finished=time.time())
+            if result is not None:fields['result']=result
+            if error is not None:fields['error']=error
+            changed=db.compare_update('tryon_jobs',request_id,'status','running',fields)
+            if changed:job.update(fields)
+            return changed
+        def is_cancelled():
+            return (db.get('tryon_jobs',request_id) or {}).get('status')=='cancelled'
         @copy_current_request_context
         def perform_generation():
             start=time.time()
             import requests
             try:
+                if is_cancelled():return jsonify(error='Generation stopped.'),409
                 response=requests.post(app.config['CATVTON_URL'].rstrip('/')+'/infer',headers={'Authorization':'Bearer '+app.config['CATVTON_API_KEY'],'X-AIFIT-Request-ID':request_id},files={'person':('person.jpg',(data_dir/'images'/asset['id']).read_bytes(),'image/jpeg'),'garment':('garment.jpg',(data_dir/'images'/p['image']).read_bytes(),'image/jpeg')},data={'category':p['category'],'upper_length':p.get('upper_length','standard'),'reference_view':p.get('reference_view','front'),'sleeve_length':p.get('sleeve_length','auto'),'surface':p.get('surface','auto')},timeout=(10,360))
+                if is_cancelled():return jsonify(error='Generation stopped.'),409
                 status=getattr(response,'status_code',200)
                 if isinstance(status,int) and status!=200:
                     message='The try-on service could not generate this image. Check the photo and try again.'
@@ -597,17 +709,27 @@ def create_app(test_config=None):
                     return jsonify(error=message),502 if status>=500 else status
                 response.raise_for_status()
                 content=image_bytes(io.BytesIO(response.content))
+            except (requests.ConnectionError,requests.Timeout):
+                if is_cancelled():return jsonify(error='Generation stopped.'),409
+                message='The GPU service did not respond. Keep your photo selected and try again once the service is ready.'
+                finish_job('failed',error=message)
+                event('tryon_failed',p['store'],product=p['id'],seconds=round(time.time()-start,2))
+                return jsonify(error=message),502
             except (requests.RequestException,ValueError,OSError):
+                if is_cancelled():return jsonify(error='Generation stopped.'),409
                 finish_job('failed',error='The try-on service could not generate this image. Check the photo and try again.')
                 event('tryon_failed',p['store'],product=p['id'],seconds=round(time.time()-start,2))
                 return jsonify(error='The try-on service could not generate this image. Check the photo and try again.'),502
             try:
+                if is_cancelled():return jsonify(error='Generation stopped.'),409
                 key=save_image(content,'result',job['owner'])
                 result=event('tryon',p['store'],product=p['id'],category=p['category'],seconds=round(time.time()-start,2),result=key)
                 db.update_fields('images',key,{'store':p['store'],'product':p['id'],'category':p['category'],
-                    'source_photo':asset['id'],'tryon':result['id']})
+                    'source_photo':asset['id'],'wearer_audience':asset.get('wearer_audience'),'tryon':result['id']})
                 payload=dict(url='/media/'+key,id=key,tryon=result['id'])
-                finish_job('complete',payload)
+                if not finish_job('complete',payload):
+                    (data_dir/'images'/key).unlink(missing_ok=True);db.delete('images',key);db.delete('events',result['id'])
+                    return jsonify(error='Generation stopped.'),409
                 return jsonify(**payload,request_id=request_id)
             except Exception:
                 finish_job('failed',error='The generated image could not be saved.')
@@ -653,6 +775,7 @@ def create_app(test_config=None):
             except (requests.RequestException,ValueError,TypeError):
                 data.update(stage='starting',tracking_available=False)
         if job['status']=='complete':data['result']=job.get('result')
+        if job['status']=='cancelled':data['error']='Generation stopped.'
         if job['status']=='failed':data['error']=job.get('error','Generation could not finish. Try again.')
         response=jsonify(data);response.headers['Cache-Control']='no-store'
         return response
@@ -660,6 +783,33 @@ def create_app(test_config=None):
     @app.get('/api/chart-presets')
     def chart_presets():
         return jsonify(presets=json.loads((ROOT/'datasets/pakistan_charts/verified_presets.json').read_text(encoding='utf-8')))
+
+    @app.get('/api/analytics/activity')
+    @require_user
+    def activity_log():
+        st=owned_store()
+        days=request.args.get('days',30,type=int)
+        page=request.args.get('page',1,type=int)
+        kind=request.args.get('kind','all')
+        allowed=('login','tryon','sale','return')
+        if days not in (7,30,90) or page<1 or kind not in ('all',*allowed):
+            raise ValueError('Invalid activity filter.')
+        now=time.time()
+        rows=sorted((e for e in db.all('events') if e.get('store')==st['id'] and
+            now-days*86400<=e['time']<=now and e['kind'] in allowed and kind in ('all',e['kind'])),
+            key=lambda e:(e['time'],e['id']),reverse=True)
+        out=[]
+        for e in rows[(page-1)*25:page*25]:
+            row={k:e[k] for k in ('kind','time','id','reference','tryon') if k in e}
+            if e['kind']=='login' and e.get('account'):
+                u=db.get('users',e['account']) or {}
+                local,sep,domain=u.get('email','').partition('@')
+                row['customer']={'name':u.get('name','Former customer'),
+                    'email':local[:1]+'***@'+domain if sep else ''}
+            out.append(row)
+        response=jsonify(rows=out,pages=max(1,(len(rows)+24)//25))
+        response.headers['Cache-Control']='private, no-store'
+        return response
 
     @app.get('/api/analytics')
     @require_user
@@ -733,14 +883,19 @@ def create_app(test_config=None):
             abort(403,description='Customer access is off. Turn it on before downloading a store QR code.')
         import qrcode
         from qrcode.image.pil import PilImage
-        payload=app.config['PUBLIC_URL'].rstrip('/')+'/?store='+sid
-        qr=qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=2)
+        origin=share_origin(data_dir,app.config['PUBLIC_SHARE_URL'],app.config['PUBLIC_URL'])
+        if not origin:
+            abort(503,description='Public mobile access is not configured. Start START-AI-FIT-LIVE.bat and download a new QR code.')
+        payload=origin+'/?store='+quote(sid,safe='')
+        qr=qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_Q, box_size=10, border=4)
         qr.add_data(payload)
         qr.make(fit=True)
         out=io.BytesIO()
         qr.make_image(image_factory=PilImage, fill_color='black', back_color='white').save(out, format='PNG')
         out.seek(0)
-        return send_file(out,mimetype='image/png',download_name='ai-fit-store-qr.png',as_attachment=request.args.get('download')=='1')
+        response=send_file(out,mimetype='image/png',download_name='ai-fit-store-qr.png',as_attachment=request.args.get('download')=='1')
+        response.headers['Cache-Control']='no-store'
+        return response
 
     @app.get('/api/store-access/<sid>')
     def customer_access_status(sid):
@@ -756,15 +911,14 @@ def create_app(test_config=None):
                 raise ValueError('Access must be true or false.')
             if not db.update_fields('stores',st['id'],{'in_store_access_enabled':enabled}):abort(404)
             st['in_store_access_enabled']=enabled
-        return jsonify(store=st['id'],**store_access(st))
+        return jsonify(store=st['id'],**store_access(st),**store_share_links(st['id']))
 
     @app.cli.command('cleanup-photos')
     def cleanup():
-        for row in db.all('images'):
-            if row['kind']!='garment' and row['created']<time.time()-86400:
-                (data_dir/'images'/row['id']).unlink(missing_ok=True); db.delete('images',row['id'])
+        cleanup_expired_photos()
         print('Expired personal photos removed.')
 
+    cleanup_expired_photos()
     return app
 
 

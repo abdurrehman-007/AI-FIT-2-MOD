@@ -17,6 +17,10 @@ class RuntimeFingerprintTests(unittest.TestCase):
             (root/'instance/garment-backends.json').write_text('{"garments":{}}')
             self.assertNotEqual(before,runtime_fingerprint(root,loaded))
             current=runtime_fingerprint(root)
+            defaults=root/'gpu_service/garment_backends.json'
+            defaults.write_text('{"garments":{"reviewed":{"engine":"fashn"}}}')
+            self.assertNotEqual(current,runtime_fingerprint(root))
+            defaults.unlink()
             with patch.dict('os.environ',{'AIFIT_ENGINE':'catvton'}):
                 self.assertNotEqual(current,runtime_fingerprint(root))
             with patch.dict('os.environ',{'AIFIT_SPEED_PROFILE':'fast'}):

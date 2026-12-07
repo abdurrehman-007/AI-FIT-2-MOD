@@ -10,6 +10,48 @@ from model.SCHP import SCHP
 from pose_geometry import hand_protection, leg_corridor, foot_protection, upper_arm_editable, sleeve_corridor, visible, neck_protection, torso_anchors, cropped_upper
 
 
+def lower_fabric_boundary(person, labels):
+    """Recover a narrow cloth fringe mislabelled as an adjacent hand or shoe.
+
+    Nearby trouser colour must agree, and the skin/footwear component must
+    contrast strongly. Ambiguous colours retain protection. This cannot edit
+    face, upper garments, bare legs, or background labels.
+    """
+    pants = np.isin(labels, (9, 12))
+    result = np.zeros(labels.shape, dtype=bool)
+    ys, xs = np.where(pants)
+    if xs.size < labels.size*.005:
+        return result
+    reach = max(2, round((xs.max()-xs.min()+1)*.035))
+    core = cv2.erode(pants.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    if not core.any():
+        return result
+    distance, nearest = cv2.distanceTransformWithLabels(
+        (~core).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+    lab = cv2.cvtColor(np.asarray(person.convert('RGB')).astype(np.float32)/255,
+                       cv2.COLOR_RGB2LAB)
+    palette = lab[core]
+    for semantic in (14, 15, 18, 19):
+        count, components, stats, _ = cv2.connectedComponentsWithStats(
+            (labels == semantic).astype(np.uint8), 8)
+        for index in range(1, count):
+            if stats[index, cv2.CC_STAT_AREA] < 8:
+                continue
+            region = components == index
+            boundary = region & (distance <= reach)
+            if not boundary.any():
+                continue
+            far = region & (distance >= np.percentile(distance[region], 60))
+            anchor = np.median(lab[far], axis=0)
+            pixels = lab[boundary]
+            cloth = palette[nearest[boundary]-1]
+            to_cloth = np.linalg.norm(pixels-cloth, axis=1)
+            to_anchor = np.linalg.norm(pixels-anchor, axis=1)
+            result[boundary] |= ((to_cloth < 18) & (to_anchor > 28)
+                                 & (to_anchor > to_cloth+16))
+    return result
+
+
 def long_sleeve_target(garment):
     if garment is not None and isinstance(garment.info.get('long_sleeves'),bool):
         return garment.info['long_sleeves']
@@ -25,6 +67,31 @@ def long_sleeve_target(garment):
     wings=np.any(shape[:,:sides],axis=1)|np.any(shape[:,-sides:],axis=1)
     rows=np.where(wings)[0]
     return bool(not rows.size or rows.max()>=shape.shape[0]*.60)
+
+
+def outfit_unknown_fringe(person, labels, landmarks, foreground):
+    """Recover missed source cuff fabric using foreground, pose and colour.
+
+    Skin/hands, face, hair and shoes keep their semantic protection. Only
+    unknown pixels close to recognised source upper cloth can qualify.
+    """
+    result=np.zeros(labels.shape,dtype=bool)
+    if foreground is None:return result
+    corridor=sleeve_corridor(landmarks,person.size)>0
+    candidate=(labels==0)&(np.asarray(foreground)>.8)&corridor
+    if not candidate.any():return result
+    cloth=np.isin(labels,(5,6,7,10,11))
+    ys,xs=np.where(cloth)
+    if xs.size<labels.size*.005:return result
+    core=cv2.erode(cloth.astype(np.uint8),np.ones((3,3),np.uint8))>0
+    if not core.any():return result
+    distance,nearest=cv2.distanceTransformWithLabels((~core).astype(np.uint8),
+        cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)
+    candidate &= distance<=max(2,round((xs.max()-xs.min()+1)*.08))
+    if not candidate.any():return result
+    lab=cv2.cvtColor(np.asarray(person.convert('RGB')).astype(np.float32)/255,cv2.COLOR_RGB2LAB)
+    result[candidate]=np.linalg.norm(lab[candidate]-lab[core][nearest[candidate]-1],axis=1)<12
+    return result
 
 
 def short_sleeve_caps(garment):
@@ -154,6 +221,33 @@ class ClothingMask:
         hull=cv2.convexHull(np.column_stack((xs,ys)).astype(np.int32))
         result=np.zeros_like(zone);cv2.fillConvexPoly(result,hull,1)
         return (result>0)&(zone>0),hem
+
+    def overall_lower_region(self, landmarks, size, foreground, labels):
+        """Allow a dress/kurta to bridge the observed gap between old trousers.
+
+        The hull comes from this person's segmented lower body inside reliable
+        pose bounds. It does not open unrelated scene pixels or expand a body
+        rectangle across the photograph.
+        """
+        width,height=size;empty=np.zeros((height,width),dtype=bool)
+        if (foreground is None or landmarks is None or len(landmarks)!=33
+                or not all(visible(landmarks[i],.5) for i in (11,12,23,24,27,28))):
+            return empty
+        sy=(landmarks[11].y+landmarks[12].y)*height/2
+        hy=(landmarks[23].y+landmarks[24].y)*height/2
+        bottom=max(landmarks[27].y,landmarks[28].y)*height
+        span=np.hypot((landmarks[11].x-landmarks[12].x)*width,
+                      (landmarks[11].y-landmarks[12].y)*height)
+        if span<10 or not sy<hy<bottom:return empty
+        cx=(landmarks[23].x+landmarks[24].x)*width/2
+        rows,columns=np.ogrid[:height,:width]
+        zone=((rows>=hy-(hy-sy)*.15)&(rows<=bottom)&(np.abs(columns-cx)<=span*.85))
+        observed=zone & (np.asarray(foreground)>.8) & np.isin(labels,(5,6,7,9,10,11,12,16,17))
+        ys,xs=np.where(observed)
+        if xs.size<32:return empty
+        hull=cv2.convexHull(np.column_stack((xs,ys)).astype(np.int32))
+        result=np.zeros((height,width),np.uint8);cv2.fillConvexPoly(result,hull,1)
+        return (result>0)&zone
 
     def check_upper_length(self, output, landmarks, upper_length, edit_mask, independent_clothing=None):
         if upper_length!='long' or landmarks is None or len(landmarks)!=33 or not all(visible(landmarks[i],.5) for i in (11,12,23,24)):
@@ -570,13 +664,31 @@ class ClothingMask:
             # a face with additional person evidence (or a clear large face).
             return image
         pixels=np.asarray(rgb).copy();pixels[~keep]=255
+        if category=='overall':
+            # Removing donor hands leaves missing fabric and can generate
+            # extra hands/bows. That hidden design cannot be verified from
+            # this reference; request a clear product photo before sampling.
+            count,components,stats,_=cv2.connectedComponentsWithStats((~keep).astype(np.uint8),8)
+            holes=np.zeros_like(keep)
+            cloth_area=np.count_nonzero(keep)
+            for index in range(1,count):
+                x,y,w,h,area=stats[index]
+                if (x==0 or y==0 or x+w==rgb.width or y+h==rgb.height
+                        or area<max(8,cloth_area*.0002)):
+                    continue
+                region=components==index
+                if np.mean(np.isin(labels[region],(14,15)))>.65:
+                    holes |= region & np.isin(labels,(14,15))
+            if np.count_nonzero(holes)>=max(64,cloth_area*.003):
+                raise ValueError("The garment model's hands cover part of this outfit. Use a garment-only reference or a photo with hands clear of the fabric.")
         ys,xs=np.where(keep);pad=max(3,round((xs.max()-xs.min()+1)*.04))
         box=(max(0,int(xs.min())-pad),max(0,int(ys.min())-pad),min(rgb.width,int(xs.max())+pad+1),min(rgb.height,int(ys.max())+pad+1))
         result=Image.fromarray(pixels).crop(box)
+        result.info['worn_reference']=True
         # Preserve sleeve-shape metadata after removing a donor model. Without
         # it, a worn T-shirt becomes an unknown long-sleeve target downstream.
         result.info['garment_silhouette']=Image.fromarray(keep.astype(np.uint8)*255).crop(box)
-        if category=='upper':
+        if category in ('upper','overall'):
             # A worn short-sleeved shirt can have a wide lower torso, making
             # its cropped silhouette look like long sleeves. Large, elongated
             # exposed arm regions establish short sleeves independently of
@@ -585,16 +697,30 @@ class ClothingMask:
                 arm=(labels==label).astype(np.uint8)
                 count,components,stats,_=cv2.connectedComponentsWithStats(arm,8)
                 if any(stats[i,cv2.CC_STAT_AREA]>labels.size*.008
-                       and stats[i,cv2.CC_STAT_HEIGHT]>labels.shape[0]*.18
+                       and stats[i,cv2.CC_STAT_HEIGHT]>labels.shape[0]*(.12 if category=='overall' else .18)
                        for i in range(1,count)):
                     result.info['long_sleeves']=False
                     break
+            if category=='overall' and 'long_sleeves' not in result.info:
+                result.info['long_sleeves']=True
         return result
 
     def prepare(self, person, category, size=(768, 1024), landmarks=None, include_protection=False, foreground=None, garment=None, upper_length='standard'):
         labels = self._labels(person)
+        if category == 'lower':
+            fringe = lower_fabric_boundary(person, labels)
+            if foreground is not None:
+                fringe &= np.asarray(foreground) > .8
+            labels = labels.copy()  # Keep the request parser cache unchanged.
+            labels[fringe] = 9
         silhouette = garment.info.get('garment_silhouette') if garment is not None else None
         long_sleeves = True
+        sleeves = np.zeros(labels.shape,dtype=bool)
+        if category == 'overall':
+            # Full-length skirt/trouser silhouettes cannot be interpreted as
+            # shirt sleeve shapes. Only explicit/donor-arm evidence enables
+            # new long sleeves; ambiguous flat references retain skin guards.
+            long_sleeves = garment.info.get('long_sleeves') if garment is not None else None
         short_bottoms = False
         if silhouette is not None:
             alpha = np.asarray(silhouette) > 127
@@ -612,6 +738,8 @@ class ClothingMask:
         targets = {'upper': (5, 6, 7, 10, 11), 'lower': (9, 12, 16, 17),
                    'overall': (5, 6, 7, 9, 10, 11, 12, 16, 17)}[category]
         clothing = np.isin(labels, targets).astype(np.uint8) * 255
+        outfit_fringe=outfit_unknown_fringe(person,labels,landmarks,foreground) if category=='overall' else np.zeros(labels.shape,dtype=bool)
+        clothing[outfit_fringe]=255
         bare_torso = np.zeros_like(labels,dtype=bool)
         bare_collar_top=None
         bare_collar_center=None
@@ -656,11 +784,13 @@ class ClothingMask:
                                 &np.isin(labels,(0,14,15))&(np.asarray(foreground)>.8))
                         bare_torso |= collar
                         clothing[collar]=255
-        repair=np.zeros_like(labels,dtype=bool)
+        repair=outfit_fringe.copy()
         if category in ('lower','overall') and foreground is not None:
             # SCHP can label pale trousers as background. Repair only pixels
             # independently marked as this person's foreground and near legs.
-            repair=(np.asarray(foreground)>.8)&(leg_corridor(landmarks,person.size)>0)&(labels==0)
+            repair |= (np.asarray(foreground)>.8)&(leg_corridor(landmarks,person.size)>0)&(labels==0)
+            if category=='overall':
+                repair |= self.overall_lower_region(landmarks,person.size,foreground,labels)&(labels==0)
             clothing[repair]=255
         if np.count_nonzero(clothing) < labels.size * .005:
             raise ValueError('Could not identify the clothing to replace. Use a clear front-facing photo.')
@@ -883,8 +1013,30 @@ class ClothingMask:
             arm = np.isin(labels,(14,15))
             # Let sleeves extend across the upper arm, while retaining the
             # forearm and hand that establish the person's pose.
-            if landmarks is not None:
+            if long_sleeves is True:
+                corridor=sleeve_corridor(landmarks,person.size)>0
+                sleeves=arm & corridor
+                mask[sleeves]=255
+                # Let sleeves acquire a small amount of fabric volume while
+                # retaining scene pixels outside the anatomically bound area.
+                margin=max(2,round(garment_width*.025))
+                sleeve_edges=cv2.dilate(sleeves.astype(np.uint8),
+                    cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*margin+1,2*margin+1)))>0
+                sleeve_edges &= corridor
+                mask[sleeve_edges & (labels==0)]=255
+                edge_repair |= sleeve_edges & (labels==0)
+                arm &= ~sleeves
+            elif landmarks is not None:
                 arm &= upper_arm_editable(landmarks, person.size) == 0
+                # A source shirt's cuff fringe is sometimes labelled as skin.
+                # Free only a narrow band next to recognised old cloth, so a
+                # sleeveless/short target does not inherit a white sleeve rim.
+                margin=max(2,round(garment_width*.025))
+                cuff=(cv2.dilate(clothing,cv2.getStructuringElement(
+                    cv2.MORPH_ELLIPSE,(2*margin+1,2*margin+1)))>0)&arm
+                cuff &= sleeve_corridor(landmarks,person.size)>0
+                mask[cuff]=255
+                arm &= ~cuff
             protected |= arm
             protected |= (labels==0)&~repair&~edge_repair
         if category in ('lower','overall'):
@@ -893,12 +1045,12 @@ class ClothingMask:
             # Keep semantic footwear while allowing recognised pants to change.
             foot &= ~np.isin(labels,(9,12))
             protected |= foot
-        hands = hand_protection(landmarks,person.size,clip_cuff=category=='upper' and long_sleeves)>0
-        if category == 'lower':
+        hands = hand_protection(landmarks,person.size,clip_cuff=category in ('upper','overall') and long_sleeves is True)>0
+        if category in ('lower','overall'):
             # A hidden hand in a pocket can still have inferred landmarks.
             # Its geometric guard must not paste old pocket fabric over the
             # new trousers. Actual arm/hand labels remain protected above.
-            hands &= ~np.isin(labels,(9,12))
+            hands &= ~np.isin(labels,(5,6,7,9,10,11,12) if category=='overall' else (9,12))
         if category == 'upper':
             # A circular wrist guard also covers the old shirt cuff. Keep
             # actual hands and skin, but let recognised cuff fabric change.
@@ -913,7 +1065,7 @@ class ClothingMask:
         # Focus resolution on the garment while retaining head/body context.
         left, right = x0-garment_width*.25, x1+garment_width*.25
         top, bottom = y0-(y1-y0)*.15, y1+(y1-y0)*.15
-        if category == 'upper' and sleeves.any():
+        if category in ('upper','overall') and sleeves.any():
             sleeve_y,sleeve_x = np.where(sleeves & (mask>0))
             if sleeve_x.size:
                 left,right = min(left,sleeve_x.min()-radius),max(right,sleeve_x.max()+radius+1)

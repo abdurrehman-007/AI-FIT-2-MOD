@@ -34,6 +34,11 @@ deliverables/
 
 .publish-2-mod/
 
+# Local private visual-review galleries (personal image paths/case notes).
+/Day1-Day2_Review.html
+/Day1-Day2_App_Review.html
+/Day1-Day2_Status.txt
+
 # Local-only review outputs and credentials
 ai-fit/tmp/
 ai-fit/output/

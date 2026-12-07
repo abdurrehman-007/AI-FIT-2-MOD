@@ -14,6 +14,32 @@ from clothing_mask import ClothingMask, restore_crop
 
 
 class ClothingMaskTests(unittest.TestCase):
+    def test_lower_boundary_recovers_fabric_but_retains_skin_shoes_and_other_labels(self):
+        from clothing_mask import lower_fabric_boundary
+        labels=np.zeros((400,300),np.uint8)
+        pixels=np.zeros((400,300,3),np.uint8)
+        labels[200:350,100:200]=9;pixels[200:350,100:200]=220
+        labels[190:230,80:104]=14;pixels[190:230,80:104]=(125,75,55)
+        pixels[205:225,102:104]=220  # Cloth mistakenly included in hand class.
+        labels[350:380,110:150]=18;pixels[350:380,110:150]=25
+        pixels[350:352,110:150]=220  # Cloth mistakenly included in shoe class.
+        pixels[200:210,80:83]=220  # Distant highlight cannot become trousers.
+        labels[190:200,120:180]=5;pixels[190:200,120:180]=220
+        original=labels.copy()
+        repair=lower_fabric_boundary(Image.fromarray(pixels),labels)
+        self.assertTrue(repair[215,103]);self.assertTrue(repair[350,125])
+        self.assertFalse(repair[215,95]);self.assertFalse(repair[370,125])
+        self.assertFalse(repair[205,81]);self.assertFalse(repair[198,130])
+        np.testing.assert_array_equal(labels,original)
+
+    def test_lower_boundary_keeps_ambiguous_matching_skin_and_absent_trousers(self):
+        from clothing_mask import lower_fabric_boundary
+        labels=np.zeros((400,300),np.uint8)
+        labels[200:350,100:200]=9;labels[190:230,80:104]=14
+        self.assertFalse(lower_fabric_boundary(Image.new('RGB',(300,400),'tan'),labels).any())
+        labels[:]=14
+        self.assertFalse(lower_fabric_boundary(Image.new('RGB',(300,400),'white'),labels).any())
+
     def test_masked_short_top_requires_existing_clothing_and_short_reference(self):
         from unittest.mock import patch
         garment=Image.new('RGB',(100,100),'white');garment.info['long_sleeves']=False
@@ -814,7 +840,7 @@ class ClothingMaskTests(unittest.TestCase):
         self.assertEqual(result.getpixel((150,200)),self.person.getpixel((150,200)))
 
     def test_donor_extraction_removes_head_skin_and_background(self):
-        self.labels[200:220,120:180]=14
+        self.labels[200:220,70:80]=14
         result=self.masker.garment_only(self.person,'overall')
         colors=set(map(tuple,np.asarray(result).reshape(-1,3)))
         self.assertEqual(colors,{(255,255,255),(200,80,40)})
@@ -868,6 +894,84 @@ class ClothingMaskTests(unittest.TestCase):
         self.assertEqual(result.getpixel((83,187)),self.person.getpixel((83,187)))
         self.assertEqual(result.getpixel((150,356)),(0,0,255))
         self.assertEqual(result.getpixel((150,366)),self.person.getpixel((150,366)))
+
+    def test_overall_long_reference_can_cover_forearms_but_not_hands_or_scene(self):
+        from types import SimpleNamespace
+        points=[SimpleNamespace(x=.5,y=.5,visibility=0.,presence=0.) for _ in range(33)]
+        for i,x,y in ((11,.27,.26),(12,.73,.26),(13,.24,.48),(15,.22,.70),
+                      (17,.22,.76),(19,.20,.76),(21,.24,.74)):
+            points[i]=SimpleNamespace(x=x,y=y,visibility=1.,presence=1.)
+        self.labels[105:312,60:85]=14
+        garment=Image.new('RGB',(100,220),'blue');garment.info['long_sleeves']=True
+        for long_sleeves,expected in ((True,(0,0,255)),(False,self.person.getpixel((70,240)))):
+            garment.info['long_sleeves']=long_sleeves
+            _,mask,box,protected=self.masker.prepare(self.person,'overall',(384,512),
+                landmarks=points,garment=garment,include_protection=True)
+            result=restore_crop(Image.new('RGB',mask.size,'blue'),self.person,mask,box,protected)
+            self.assertEqual(result.getpixel((70,240)),expected)
+            self.assertEqual(result.getpixel((65,302)),self.person.getpixel((65,302)))
+            self.assertEqual(result.getpixel((25,240)),self.person.getpixel((25,240)))
+
+    def test_overall_inferred_hand_guard_does_not_restore_old_pocket_fabric(self):
+        from unittest.mock import patch
+        hand=np.zeros((400,300),np.uint8);hand[270:295,160:190]=255
+        hand[220:250,170:195]=255;self.labels[220:235,180:195]=14
+        with patch('clothing_mask.hand_protection',return_value=hand):
+            _,mask,box,protected=self.masker.prepare(self.person,'overall',(384,512),include_protection=True)
+        result=restore_crop(Image.new('RGB',mask.size,'blue'),self.person,mask,box,protected)
+        self.assertEqual(result.getpixel((175,280)),(0,0,255))
+        self.assertEqual(result.getpixel((175,240)),(0,0,255))
+        self.assertEqual(result.getpixel((188,225)),self.person.getpixel((188,225)))
+        self.assertEqual(result.getpixel((150,60)),self.person.getpixel((150,60)))
+
+    def test_overall_can_bridge_old_trouser_gap_without_editing_floor_or_shoes(self):
+        from types import SimpleNamespace
+        points=[SimpleNamespace(x=.5,y=.5,visibility=0.,presence=0.) for _ in range(33)]
+        for i,x,y in ((11,.3,.25),(12,.7,.25),(23,.4,.6),(24,.6,.6),
+                      (25,.4,.77),(26,.6,.77),(27,.4,.95),(28,.6,.95)):
+            points[i]=SimpleNamespace(x=x,y=y,visibility=1.,presence=1.)
+        self.labels[270:380,132:168]=0
+        self.labels[380:395,100:140]=18
+        foreground=Image.fromarray((self.labels>0).astype(np.float32))
+        for category,expected in (('overall',(0,0,255)),('lower',self.person.getpixel((150,315)))):
+            _,mask,box,protected=self.masker.prepare(self.person,category,(384,512),
+                landmarks=points,foreground=foreground,include_protection=True)
+            result=restore_crop(Image.new('RGB',mask.size,'blue'),self.person,mask,box,protected)
+            self.assertEqual(result.getpixel((150,315)),expected)
+            self.assertEqual(result.getpixel((25,315)),self.person.getpixel((25,315)))
+            self.assertEqual(result.getpixel((120,390)),self.person.getpixel((120,390)))
+        self.assertFalse(self.masker.overall_lower_region(points,self.person.size,None,self.labels).any())
+
+    def test_overall_worn_reference_distinguishes_forearms_from_small_hands(self):
+        self.labels[160:230,40:65]=14
+        self.assertIs(self.masker.garment_only(self.person,'overall').info['long_sleeves'],False)
+        self.labels[160:230,40:65]=0;self.labels[270:290,40:65]=14
+        self.assertIs(self.masker.garment_only(self.person,'overall').info['long_sleeves'],True)
+
+    def test_overall_donor_hand_occlusion_requests_clear_reference_before_rendering(self):
+        self.labels[175:195,125:175]=14
+        source=self.person.copy();source.paste((190,140,100),(125,175,175,195))
+        with self.assertRaisesRegex(ValueError,'hands cover'):
+            self.masker.garment_only(source,'overall')
+        # The established upper adapter is outside this full-outfit guard.
+        self.assertLess(self.masker.garment_only(source,'upper').height,source.height)
+
+    def test_overall_unknown_cuff_fringe_requires_pose_foreground_and_matching_cloth(self):
+        from clothing_mask import outfit_unknown_fringe
+        from types import SimpleNamespace
+        points=[SimpleNamespace(x=.5,y=.5,visibility=0.,presence=0.) for _ in range(33)]
+        for i,x,y in ((11,.3,.25),(12,.7,.25),(13,.25,.5),(15,.23,.7)):
+            points[i]=SimpleNamespace(x=x,y=y,visibility=1.,presence=1.)
+        self.labels[150:205,70:80]=0
+        foreground=Image.new('F',self.person.size,1.)
+        repair=outfit_unknown_fringe(self.person,self.labels,points,foreground)
+        self.assertTrue(repair[180,77]);self.assertFalse(repair[180,20])
+        self.assertFalse(outfit_unknown_fringe(self.person,self.labels,points,None).any())
+        self.assertFalse(outfit_unknown_fringe(self.person,self.labels,None,foreground).any())
+        changed=self.person.copy();changed.paste('blue',(70,150,80,205))
+        self.assertFalse(outfit_unknown_fringe(changed,self.labels,points,foreground)[180,77])
+        self.labels[150:205,70:80]=14
+        self.assertFalse(outfit_unknown_fringe(self.person,self.labels,points,foreground)[180,77])
 
 
 if __name__ == '__main__': unittest.main()

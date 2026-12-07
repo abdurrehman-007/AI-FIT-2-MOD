@@ -7,10 +7,12 @@ import sys
 import time
 import urllib.error
 import urllib.request
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from sharing import save_public_site
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = 'https://ai-fit-2-mod.vercel.app'
-ENDPOINT = 'https://antiques-kerosene-shallow.ngrok-free.dev'
+ENDPOINT = 'https://sequel-siding-rebuilt.ngrok-free.dev'
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -43,7 +45,8 @@ def main():
     os.chdir(ROOT)
     if not (ROOT / 'instance/ngrok.yml').is_file():
         raise SystemExit('Configure the free ngrok account first using scripts/configure_ngrok_window.py.')
-    subprocess.run([sys.executable, '-u', 'scripts/run_local.py'], cwd=ROOT, check=True)
+    save_public_site(ROOT/'instance',SITE)
+    subprocess.run([sys.executable, '-u', 'scripts/run_local.py', '--local-only'], cwd=ROOT, check=True)
     backend = read('http://127.0.0.1:5051/api/bootstrap')
     if backend and backend.get('public_url') != SITE:
         raise SystemExit('Port 5051 has different public URL settings. Ask for a backend configuration check.')
@@ -68,3 +71,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

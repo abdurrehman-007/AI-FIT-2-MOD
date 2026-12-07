@@ -8,14 +8,21 @@ import subprocess
 import sys
 import time
 import urllib.request
+import urllib.error
 from startup_errors import gpu_startup_error
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 env = os.environ.copy()
 parser = argparse.ArgumentParser(description='Start AI-FIT locally or enable same-Wi-Fi browser access.')
-parser.add_argument('--lan-ip', help='Laptop private Wi-Fi IPv4 address to encode in store QR codes.')
+parser.add_argument('--lan-ip', help='Optional private Wi-Fi IPv4 address for a local network preview.')
+parser.add_argument('--local-only',action='store_true',help='Run local services without starting the configured public connection.')
 args = parser.parse_args()
+if not args.local_only and not args.lan_ip and (ROOT/'instance/ngrok.yml').is_file():
+    # Existing VS Code commands should also bring up internet mobile access.
+    # The live launcher calls back with --local-only to avoid recursion.
+    subprocess.run([sys.executable,'-u',str(ROOT/'scripts/run_live.py')],cwd=ROOT,check=True)
+    raise SystemExit(0)
 if args.lan_ip:
     try:
         address = ipaddress.IPv4Address(args.lan_ip)
@@ -56,6 +63,16 @@ def ready(url):
     try:
         with opener.open(url, timeout=3) as response:
             return response.status == 200
+    except urllib.error.HTTPError as error:
+        # Renderer switching can briefly leave the active pipeline unset.
+        # A busy AI-FIT worker already owns the port and must not be duplicated.
+        if url=='http://127.0.0.1:8001/health' and error.code==503:
+            try:
+                payload=json.load(error)
+                return payload.get('busy') is True and payload.get('cancellation_supported') is True
+            except (ValueError,OSError,AttributeError):
+                pass
+        return False
     except Exception:
         return False
 
@@ -101,4 +118,10 @@ if not ready(web_url + '/'):
         raise SystemExit('App startup timed out. See instance/app-error.log')
 print('GPU ready. Open ' + web_url, flush=True)
 if args.lan_ip:
-    print('Same-Wi-Fi mobile / QR URL: ' + env['PUBLIC_URL'], flush=True)
+    print('Optional local network preview: ' + env['PUBLIC_URL'], flush=True)
+try:
+    with opener.open(web_url+'/api/bootstrap',timeout=5) as response:
+        mobile=json.load(response).get('share_url')
+    if mobile:print('Internet mobile / QR website: '+mobile,flush=True)
+    else:print('Internet QR needs live setup: use START-AI-FIT-LIVE.bat.',flush=True)
+except Exception:pass

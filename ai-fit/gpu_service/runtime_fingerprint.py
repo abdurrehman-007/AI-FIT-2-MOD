@@ -11,8 +11,9 @@ def code_fingerprint(root):
 
 
 def runtime_fingerprint(root, loaded_code=None):
-    calibration=root/'instance/garment-backends.json'
-    config=calibration.read_bytes() if calibration.is_file() else b''
+    config=b''
+    for calibration in (root/'gpu_service/garment_backends.json',root/'instance/garment-backends.json'):
+        config+=calibration.name.encode()+(calibration.read_bytes() if calibration.is_file() else b'')
     engine=json.dumps({'engine':os.environ.get('AIFIT_ENGINE','auto'),
         'speed_profile':os.environ.get('AIFIT_SPEED_PROFILE','balanced'),
         'fashn_attention':os.environ.get('AIFIT_FASHN_ATTENTION','auto')},sort_keys=True).encode()

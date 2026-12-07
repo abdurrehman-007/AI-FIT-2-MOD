@@ -1,0 +1,23 @@
+{
+  "status": "passed",
+  "site": "https://ai-fit-2-mod.vercel.app",
+  "deployment": "dpl_HenH1qipHz4G4zCq1e1ZFgsoaGfK",
+  "offline_test": "Fresh browser with only /api/** requests blocked; all static assets loaded from real public Vercel HTTPS",
+  "offline_products": 58,
+  "audience_counts": {
+    "male": 16,
+    "female": 24,
+    "unisex": 18
+  },
+  "offline_images_decoded": true,
+  "local_photo_preview": true,
+  "private_photo_uploads": 0,
+  "offline_generate_message": true,
+  "inventory_filter_search": true,
+  "published_size_chart": true,
+  "online_test": "Real public API, no mocked routing",
+  "online_products": 58,
+  "online_gpu_ready": true,
+  "real_gpu_generation_rerun": false,
+  "browser_errors": []
+}

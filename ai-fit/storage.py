@@ -91,6 +91,25 @@ class Store:
             return db.execute('UPDATE documents SET body=json_set(body,'+replacements+') WHERE collection=? AND id=?',
                               (*arguments,collection,key)).rowcount == 1
 
+    def compare_update(self, collection, key, field, expected, fields):
+        """Atomically update named fields only while a state still matches."""
+        if not field.isidentifier() or not fields or any(not k.isidentifier() for k in fields):
+            raise ValueError('Invalid state fields.')
+        if self.backend == 'firestore':
+            from firebase_admin import firestore
+            ref=self.remote.collection(collection).document(key)
+            @firestore.transactional
+            def change(transaction):
+                current=ref.get(transaction=transaction).to_dict()
+                if not current or current.get(field)!=expected:return False
+                transaction.update(ref,fields);return True
+            return change(self.remote.transaction())
+        args=[]
+        for name,value in fields.items():args.extend(('$.'+name,json.dumps(value)))
+        replacements=','.join('?,json(?)' for _ in fields)
+        with self.connect() as db:
+            return db.execute('UPDATE documents SET body=json_set(body,'+replacements+') WHERE collection=? AND id=? AND json_extract(body,?)=?',(*args,collection,key,'$.'+field,expected)).rowcount==1
+
     def replace_password(self, uid, expected, password, version):
         fields = {'password':password, 'password_version':version}
         if self.backend == 'firestore':

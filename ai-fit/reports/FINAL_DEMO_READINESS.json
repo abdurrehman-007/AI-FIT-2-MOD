@@ -1,0 +1,107 @@
+{
+  "date": "2026-12-06",
+  "scope": "Final demo technical preparation and private recorded-results backup; not commercial readiness or model accuracy",
+  "runtime_version": "upper-repair-v58",
+  "source_fingerprint": "d333c76b05c1f6be185b816f2390b1e39e6a8f3f6429a0ef73895a57708db12a",
+  "fresh_real_gpu_app_cases": {
+    "date": "2026-12-06",
+    "source_version": "d333c76b05c1f6be185b816f2390b1e39e6a8f3f6429a0ef73895a57708db12a",
+    "cases": [
+      {
+        "tag": "app-green",
+        "category": "upper",
+        "product": "Forest Green Twill Shirt",
+        "status": "complete",
+        "seconds": 124.62
+      },
+      {
+        "tag": "app-blue",
+        "category": "upper",
+        "product": "blue shirt",
+        "status": "complete",
+        "seconds": 129.55
+      },
+      {
+        "tag": "app-cocoa",
+        "category": "upper",
+        "product": "Cocoa Twill Button-Down Shirt",
+        "status": "complete",
+        "seconds": 115.42
+      },
+      {
+        "tag": "app-brown-pants",
+        "category": "lower",
+        "product": "Test Male 01 - Dress Pants",
+        "status": "complete",
+        "seconds": 73.83
+      },
+      {
+        "tag": "app-sweatpants",
+        "category": "lower",
+        "product": "Test Female 21 - Women'S Sweatpants",
+        "status": "complete",
+        "seconds": 61.12
+      },
+      {
+        "tag": "app-fresh-jeans",
+        "category": "lower",
+        "product": "Test Male 02 - Jeans",
+        "status": "complete",
+        "seconds": 60.94
+      }
+    ],
+    "scope": "Six selected source/reference pairs on current v58, isolated app DB; not all-photo coverage. End-to-end times include shared GPU waiting.",
+    "team_visual_approval": false
+  },
+  "recorded_backup": {
+    "cases": 9,
+    "categories": {
+      "upper": 3,
+      "lower": 3,
+      "overall": 3
+    },
+    "portable": true,
+    "private_local_only": true,
+    "zip_bytes": 7713489,
+    "team_approval": false,
+    "zip_sha256": "d9a8776b49062c8295bfe6146273bdd1787fe6556906cbeea6f23801abdb55f5"
+  },
+  "verification": {
+    "final_preflight_passed": true,
+    "gpu_slot": {
+      "busy": true,
+      "queued": 0
+    },
+    "helper_tests_passed_this_turn": 25,
+    "backup_browser": "Latest pack passed offline browser verification after recording user-confirmed phone/kiosk workflow; nine image boards, 63 questions, four remaining unchecked tasks.",
+    "software_regressions_from_previous_step": "86 app tests and online phone/kiosk fixtures passed; no application/GPU model code changed this turn"
+  },
+  "completed": [
+    "Six current-version selected top/bottom app-flow rechecks",
+    "Portable recorded-results backup with 3 tops, 3 bottoms, 3 full outfits",
+    "Four-member timed rehearsal companion and failure fallback procedure",
+    "Viva facts updated for offline browsing and verified GPU hardware",
+    "Readiness check uses public share URL instead of localhost bind URL"
+  ],
+  "remaining_manual": [
+    "Actual team visual sign-off of intended demo cases",
+    "Physical shared-kiosk next-customer privacy check",
+    "Four-member timed presentation and Q&A rehearsal",
+    "Supervisor final report/template and submission approval"
+  ],
+  "model_accuracy_percent": null,
+  "full_matrix_tested": false,
+  "new_foundation_model_training": false,
+  "physical_device_workflow": {
+    "status": "passed",
+    "reported_by": "user",
+    "reported_date": "2026-12-06",
+    "devices": [
+      "physical phone",
+      "shared kiosk"
+    ],
+    "scope": "Login, photo upload, generated result, history and sign out",
+    "exact_user_confirmation": "Phone aur shared kiosk dono par pass hua",
+    "independent_physical_cross_account_privacy_attestation": "not explicitly supplied; automated isolated browser handover was verified separately"
+  }
+}

@@ -1,19 +1,19 @@
 {
-  "date": "2026-12-05",
+  "date": "2026-12-07",
   "title": "AI-FIT (2-MOD)",
-  "scope": "Current public source snapshot: Warm Editorial, private result history/reuse, async generation, GPU/mask repairs, sizing and inventory/access updates, fixed ngrok demo deployment.",
+  "scope": "Current public source snapshot: Warm Editorial, roles, private look history/reuse, generation cancellation, sleeve checks and dual-model fallback, sizing, analytics, public offline catalog and fixed-domain deployment.",
   "excluded": [
     "credentials and tokens",
     "private databases and personal photos",
     "model weights and installed environments",
     "local tmp/output review artifacts"
   ],
-  "note": "Historical tracked screenshots are retained; private/local screenshots were not added. Software checks are not universal image-quality accuracy.",
+  "note": "Historical tracked screenshots are retained; private/local screenshots were not added. Remaining design fidelity and retry latency issues are documented in reports/CURRENT_PROJECT_STATUS_2026-12-07.json. Software checks are not model accuracy.",
   "verification": {
-    "app_sizing_analytics_access": 77,
-    "gpu_service": 153,
-    "scripts": 18,
-    "fixed_ngrok_restart": "passed without redeployment"
+    "app_sizing_analytics_access": 93,
+    "gpu_service": 172,
+    "scripts": 25,
+    "local_and_public_backend": "verified 2026-12-07"
   },
   "files": {
     ".devcontainer/devcontainer.json": {
@@ -29,8 +29,8 @@
       "sha256": "0c419769455583fdaca52c6f4e094af66ade0a6c1f89ddd02c3f843e17be9112"
     },
     ".gitignore": {
-      "bytes": 502,
-      "sha256": "a9f7f8d04781ed9455f47971da12d085c1308234eb2b71ef381eb61d688ae7fc"
+      "bytes": 650,
+      "sha256": "416aad3f1b27f64059bd278d46acaea8a933e4f102448b0503e9ec3eea35d548"
     },
     "AI-FIT-Feature-Schema.html": {
       "bytes": 7334,
@@ -49,8 +49,8 @@
       "sha256": "3fbb0cdc2535ee84a534cb1635d8202448f6d2c1726a409afdd2b7504e3280f5"
     },
     "Open-AI-FIT.cmd": {
-      "bytes": 111,
-      "sha256": "2a3fb2f04a249af434e36c2c732ca79b1d51bf5e30a4dfdd78e84a1efa68ecaf"
+      "bytes": 308,
+      "sha256": "83351b1490ac1bf134b7272a6403a810f557aa0f6786b56dd2423738def06d26"
     },
     "Open-Feature-Schema.bat": {
       "bytes": 179,
@@ -69,8 +69,8 @@
       "sha256": "58fd0dd01541ebea8a016c7319a19ca7b9ef7dedd331949d17a39f7854a43d4d"
     },
     "ai-fit/.env.example": {
-      "bytes": 980,
-      "sha256": "d99ecfbe0f1f42db1d91232f943760c8652c5c266176935d97ccdf11731cd6ed"
+      "bytes": 1186,
+      "sha256": "d42c1f399c2ac707d0f6b62dc7cfe1b6b9e6d8d6cf95115ed54b28421332816a"
     },
     "ai-fit/.gitignore": {
       "bytes": 242,
@@ -83,6 +83,14 @@
     "ai-fit/AI-FIT_LIVE_LINK.txt": {
       "bytes": 1202,
       "sha256": "c3aebd7f40e0c84bc859756dd033faa2abc8384c9df5fec875953d0ac32414ec"
+    },
+    "ai-fit/AI-FIT_Offline_Website.txt": {
+      "bytes": 1574,
+      "sha256": "0eda38489cb94f0a66d7e2795080fbfdc11d46cdb7796480510084c1e791ac89"
+    },
+    "ai-fit/AI-FIT_Viva_Preparation_2026-12-06.txt": {
+      "bytes": 40383,
+      "sha256": "9c6a6be1f2383e34e0898126dff00d60ca1c8986851b95d9705df1acd47c50bb"
     },
     "ai-fit/Dockerfile": {
       "bytes": 337,
@@ -109,8 +117,8 @@
       "sha256": "b6a235ca26ad85a00050a7dd301012768bb4d79515a0276feb07aebd64971805"
     },
     "ai-fit/app.py": {
-      "bytes": 45408,
-      "sha256": "3eaca82e80ea93f266d53c841a0c2a722b4ef91cd4b13b7e51374cf5990e407f"
+      "bytes": 55780,
+      "sha256": "3619341d26b7bff844896da0317de0d7e5446bfd5325875664b09cf595a4a2a5"
     },
     "ai-fit/datasets/module2/SOURCES_AND_LICENCES.md": {
       "bytes": 5668,
@@ -221,12 +229,16 @@
       "sha256": "d95a478c6ab9b64c8b49104c81abec27d9130f352a16435a6b41cbfa02381f95"
     },
     "ai-fit/gpu_service/LOCAL_MODELS.md": {
-      "bytes": 9704,
-      "sha256": "d01ba149bcf8761dd0fe9e4abe9a2217fbd5d0186d70155beafeb7234f4dad87"
+      "bytes": 10083,
+      "sha256": "b4bcad9d295bfd4d76cb318d09d3cde1f714f9746f452ca5e7fda1018bb8edad"
+    },
+    "ai-fit/gpu_service/bottom_shade.py": {
+      "bytes": 2052,
+      "sha256": "c6a9c6b07416d43ad6d75add759c8cdf5ad4a2046b9ec7ab8b422850a2ad9e17"
     },
     "ai-fit/gpu_service/clothing_mask.py": {
-      "bytes": 58484,
-      "sha256": "3f24334efd04e4472a447ff5bce3b3890f59a188eb2620d311e68a273a046dd1"
+      "bytes": 66904,
+      "sha256": "e72e46d9917a53dc3d76182516dccfaefbb0c4d28e3929c1c997dfa250f0464b"
     },
     "ai-fit/gpu_service/deco_backend.py": {
       "bytes": 5292,
@@ -248,9 +260,13 @@
       "bytes": 2024,
       "sha256": "73b0da35f0e61ba2f3780b5a63b306edeccbfa80f8a4fc1adbc757cfdb01106f"
     },
+    "ai-fit/gpu_service/garment_backends.json": {
+      "bytes": 1676,
+      "sha256": "7060022c9e38e7fc7cc4436c24d3166a86d2ba461e1b6f698f36d5f3965cc93a"
+    },
     "ai-fit/gpu_service/local_windows.py": {
-      "bytes": 32819,
-      "sha256": "540528c8fbce743d3a24757d83046256d2a863d2e47d5e8ba203ed45a86697fa"
+      "bytes": 35486,
+      "sha256": "1523e6336bdfcc5fcfbb4730aacba6fcabefe1d9e106c0ffe5a6ad85ebbf3438"
     },
     "ai-fit/gpu_service/pose_geometry.py": {
       "bytes": 14628,
@@ -261,12 +277,12 @@
       "sha256": "970d0511d6abd27e0f8ec2431f6dc02be262413a65c0a8d17be4afaa66a7860f"
     },
     "ai-fit/gpu_service/progress.py": {
-      "bytes": 3439,
-      "sha256": "dd051a77f3614efd38270ddb30d6358567429de147161f26521262ce4c3e7f0b"
+      "bytes": 4757,
+      "sha256": "994fc73f8e118f02f337540518deb3beee02800ad965116e3ddc09892d86585f"
     },
     "ai-fit/gpu_service/runtime_fingerprint.py": {
-      "bytes": 885,
-      "sha256": "ddfaf81999c4f1c0cdcd6255cfa353f15e76d04f64ca9dcab2eb67fc0e5009bd"
+      "bytes": 984,
+      "sha256": "aefc01ce2aec2514d1ca7a2ee8acbe0274b4ce4a32d185f98771e6cbad284532"
     },
     "ai-fit/gpu_service/server.py": {
       "bytes": 4525,
@@ -280,9 +296,21 @@
       "bytes": 1417,
       "sha256": "78f0b88942dc8621c6a7a775048e34804fe67dd1c025f8620d860597a14fee93"
     },
+    "ai-fit/gpu_service/sleeve_surface.py": {
+      "bytes": 1784,
+      "sha256": "190759253cef8a2df0f4bf39f0ee0f33157ad376a59d317d6cca0cf174f30de9"
+    },
+    "ai-fit/gpu_service/test_bottom_shade.py": {
+      "bytes": 1690,
+      "sha256": "bbeb0bc84cc7a0a4d4ce2d517b94f0143ae5fab44e244d11f209573699c7e428"
+    },
+    "ai-fit/gpu_service/test_cancellation.py": {
+      "bytes": 2097,
+      "sha256": "a822bcb7a34bb75354cb5fde5f1ce6b2d3949ccadb779fe1c8d09c9a2d165dc4"
+    },
     "ai-fit/gpu_service/test_clothing_mask.py": {
-      "bytes": 56308,
-      "sha256": "8cb09bd2036c390b1dd43c4b39550e5b862383188c95f694c85354c928e69f14"
+      "bytes": 63334,
+      "sha256": "f1445bdb527c8a63cb206c5869485d9781607c5a0d3825d3b150a437f16d0551"
     },
     "ai-fit/gpu_service/test_deco_backend.py": {
       "bytes": 2805,
@@ -305,8 +333,8 @@
       "sha256": "948e7508a138434ae67cba6c57ad577aeacb1afd4dda1587fc92097f1f560372"
     },
     "ai-fit/gpu_service/test_local_windows.py": {
-      "bytes": 30478,
-      "sha256": "eee4075595cc2b6d24e2d7c5ded904b52b249a0ff5a25cdecc0bdc8c22df56f3"
+      "bytes": 34336,
+      "sha256": "5ec94a22293667e449f457f808cbc0a32cf91bf8913e9b06b2f14c0210dc4a78"
     },
     "ai-fit/gpu_service/test_pose_geometry.py": {
       "bytes": 8962,
@@ -321,8 +349,12 @@
       "sha256": "fd981e89714c501ea9cbc0d01367350e220d2a93ade1f69e27a38386573cf6c8"
     },
     "ai-fit/gpu_service/test_runtime_fingerprint.py": {
-      "bytes": 1721,
-      "sha256": "455af442ad70aa687ca1cc21da7f2484857bb10512036a487e4ad4297790e777"
+      "bytes": 1960,
+      "sha256": "ca97ff0fdb7b576147ac096b66524a80c13f09352fe63f2763749f8a837920cd"
+    },
+    "ai-fit/gpu_service/test_sleeve_surface.py": {
+      "bytes": 1143,
+      "sha256": "676017a38c9c08496996edd656361a5a3c180924469ea9af65abcee79681bc3f"
     },
     "ai-fit/gpu_service/vendor/DECO-VTON-LICENSE": {
       "bytes": 21286,
@@ -360,9 +392,25 @@
       "bytes": 1703,
       "sha256": "3cb0b9e7d348fd3c93a7ae85408315f52f15374400b423370c3f7ce235e158e0"
     },
+    "ai-fit/reports/BRANDING_ASSET_PROVENANCE.json": {
+      "bytes": 526,
+      "sha256": "ada8e75f5b6caeb61b12dd933a1be187fb3c90856dda4dc5c7384a71316bdad4"
+    },
+    "ai-fit/reports/CURRENT_PROJECT_STATUS_2026-12-07.json": {
+      "bytes": 2280,
+      "sha256": "446144887aeac2b241816d4712b61909270d5f7163a2a906ac1a2d99fdb1ca75"
+    },
     "ai-fit/reports/DAY1_2026-12-03.md": {
       "bytes": 5369,
       "sha256": "c563098189fc478126993647832740f6af16052f6a403bf4097ebe8bffd17250"
+    },
+    "ai-fit/reports/DAY1_DAY2_STATUS.json": {
+      "bytes": 3528,
+      "sha256": "d930b0ad45717aee035c183cb9b11d1251419647e70f93b3b9443cda3e92e4f3"
+    },
+    "ai-fit/reports/DAY3_STATUS.json": {
+      "bytes": 4268,
+      "sha256": "fc7a75b4899762950b3976ad58c0f60090e64d8553d3ce6800bf1b23db53f7de"
     },
     "ai-fit/reports/DESIGN_AND_BODY_CHECKS_2026-11-17.md": {
       "bytes": 2652,
@@ -376,6 +424,10 @@
       "bytes": 8585,
       "sha256": "d0e5661d3cc0cd2084086a44a582196537d4a18db613827ab328b91477dbe4fc"
     },
+    "ai-fit/reports/FINAL_DEMO_READINESS.json": {
+      "bytes": 3907,
+      "sha256": "1e4135ff4f7da7641c2e7dc721d480bf3b958b90b9b7ed9cc7fc54977b98f24c"
+    },
     "ai-fit/reports/FULL_UPPER_AUDIT_2026-11-18.md": {
       "bytes": 4189,
       "sha256": "cdd19af843336278857bc11ffea8d476d8916efa4db32a14f5444e4b877e389b"
@@ -388,6 +440,18 @@
       "bytes": 1592,
       "sha256": "4caf984e2f7dc88734bf86a4dffee03de78caa56813da8093f30d3567b351ef3"
     },
+    "ai-fit/reports/MOBILE_QR_STATUS.json": {
+      "bytes": 1660,
+      "sha256": "436530e399fd26a98dedc7aebee1d14c15094718056fb511ed4788cae76b275f"
+    },
+    "ai-fit/reports/MODEL_ROUTE_RECHECK.json": {
+      "bytes": 560,
+      "sha256": "7c4732b23862c0e9eb9bf07f4c7558e1566ca08bfe9d5b2b78eb2ffceccb4009"
+    },
+    "ai-fit/reports/MODEL_ROUTE_RECHECK_AFTER.json": {
+      "bytes": 250,
+      "sha256": "3b16c8825c7e2080b89120597e83e2190f2911c7fc39db4f74b8aaffd5c6f252"
+    },
     "ai-fit/reports/MODULE2_EVALUATION.md": {
       "bytes": 14242,
       "sha256": "ceb0f0ec6ced8ab63c39aec5c62e4d18542bdd3ed9579a1b4832da38ed50d7f5"
@@ -395,6 +459,10 @@
     "ai-fit/reports/NECK_AND_CUFF_FIX_2026-11-18.md": {
       "bytes": 2311,
       "sha256": "1ef671f63e15e8ef11c258c8e918bf560facc71dd74edb54446ac42871f19e7c"
+    },
+    "ai-fit/reports/OFFLINE_WEBSITE_STATUS.json": {
+      "bytes": 720,
+      "sha256": "a6c291777793810e1ee0a85fca3207fbb4b789aa77f16dc14b9ebe0769a74840"
     },
     "ai-fit/reports/OUTFIT_FIX.md": {
       "bytes": 3893,
@@ -416,9 +484,17 @@
       "bytes": 3003,
       "sha256": "add33489ef64dbc8905a95e993d6329d8d2ec0901efe4f37d24bd250bbbabf91"
     },
+    "ai-fit/reports/REAL_GPU_CANCEL_RECOVERY.json": {
+      "bytes": 231,
+      "sha256": "50e23751421424851cc30d5bfc0862ed63342c320253e9df5035ede7e0dc40cf"
+    },
     "ai-fit/reports/REMAINING_UPPER_WORK_2026-11-19.md": {
       "bytes": 11778,
       "sha256": "30fd0b6083ae5b80110f56f2237ab211caa9c7b0a5b19f72f8df8bf85eb95bce"
+    },
+    "ai-fit/reports/REQUESTED_UI_BROWSER_CHECK.json": {
+      "bytes": 371,
+      "sha256": "fe26c764578b8f42ff351aa71c720905df41d7de84ce8b027230a9efebd6fd16"
     },
     "ai-fit/reports/RESUME_2026-09-29.md": {
       "bytes": 2881,
@@ -427,6 +503,14 @@
     "ai-fit/reports/SIZE_ADVISOR_2026-12-03.md": {
       "bytes": 3511,
       "sha256": "c3593d8b0763dc99a550661d86e16af9176941d89f98dd9efacee8248bbdeb7a"
+    },
+    "ai-fit/reports/SIZE_INSIGHTS_BROWSER_CHECK.json": {
+      "bytes": 253,
+      "sha256": "a8d8316519bd1bb8251e566dedd99b7bb8b15d646ff83c8536be415c6006fb21"
+    },
+    "ai-fit/reports/SIZE_INSIGHTS_LIVE.json": {
+      "bytes": 168,
+      "sha256": "28a1cbeb361db3bd5350bbebe6c57dd85629c4403cf68199124dcbb07e625057"
     },
     "ai-fit/reports/SPEED_OPTIMIZATION_2026-11-19.md": {
       "bytes": 5231,
@@ -444,13 +528,17 @@
       "bytes": 6051,
       "sha256": "a3153facd2062c805b603e2d72d45011e18c22ddba9ecf2fa346d1b7a6f68351"
     },
+    "ai-fit/reports/UPPER_ROUTING_FIX_20261207.json": {
+      "bytes": 554,
+      "sha256": "8b1a1d4a4590f947c39a532450b97b17dcf89c358c00439d166c2bc914561ae7"
+    },
     "ai-fit/reports/VARIED_PHOTO_RELIABILITY_2026-11-18.md": {
       "bytes": 2539,
       "sha256": "4366624d207b20e64ad693e9267f15621dfe3363f210dec8b50cf178143bb49a"
     },
     "ai-fit/reports/WARM_EDITORIAL_HISTORY_STATUS.json": {
-      "bytes": 2804,
-      "sha256": "58afba144d0e733cc278ac7444e26d6ffd32330ac39c85c5a9ff212d4a1239a0"
+      "bytes": 2854,
+      "sha256": "9098d6c5bbc8525067677cb8e0779c3bdf142b979d69ca6f7584b83beef1a692"
     },
     "ai-fit/reports/WESTERN_POSE_FIX_2026-11-17.md": {
       "bytes": 2934,
@@ -464,9 +552,25 @@
       "bytes": 215555,
       "sha256": "b978018af6fa9e46a73a34d275d0aa97f2f39fbbd02bea2f8bcfc3f0c2cdc781"
     },
+    "ai-fit/reports/bottom-pocket-fix-2026-12-05.json": {
+      "bytes": 2022,
+      "sha256": "f0e800ae3226e2bb8e526eb070a1b9787e5369567859405331eb858f784f857d"
+    },
     "ai-fit/reports/cleanup-2026-09-28.json": {
       "bytes": 639,
       "sha256": "87075d3830b6ae35a9d130f2d342477227c40a38e742b38ed9d4a2fefc0e5b39"
+    },
+    "ai-fit/reports/day1-day2-live-check.json": {
+      "bytes": 917,
+      "sha256": "0d6095984f1a9504c953c87c9bb7ccf6430552765cbba5c2cdf83af283500c32"
+    },
+    "ai-fit/reports/day3-live-check.json": {
+      "bytes": 717,
+      "sha256": "15fdd0fc3012b7ed407cf64d5a473e305f8940781492481745d0301b6874326b"
+    },
+    "ai-fit/reports/day3-report-check.json": {
+      "bytes": 476,
+      "sha256": "9d7330fbee1c19e62400245518b989b85c91acfd2287719913f00b77ea7c48c4"
     },
     "ai-fit/reports/final-analytics-desktop.png": {
       "bytes": 276240,
@@ -487,6 +591,14 @@
     "ai-fit/reports/final-ui-check.json": {
       "bytes": 431,
       "sha256": "230bf4e79e55d996ca694517e3d821507a9cb67e2e339234482b3bdf6dc82402"
+    },
+    "ai-fit/reports/kiosk-logout-race-check.json": {
+      "bytes": 152,
+      "sha256": "72b0de1e5be865b78e66a84d6d0627f6c4152f1d56213ae035ba5e63255c56c4"
+    },
+    "ai-fit/reports/mobile-qr-browser-live.json": {
+      "bytes": 608,
+      "sha256": "16d66a57e2fca88d3878c1ee952a2077cd825817d978197a410f195d42e9c228"
     },
     "ai-fit/reports/module2-data-audit.json": {
       "bytes": 5349,
@@ -564,17 +676,45 @@
       "bytes": 2640,
       "sha256": "a24006bce0ac26f9c0d0e747f9c7f167235d0447c2e66b4a5d66b08e6e501d68"
     },
+    "ai-fit/scripts/audit_demo_app_flow.py": {
+      "bytes": 7677,
+      "sha256": "2b311466e72f1e1c653ba06a98a59637b8fd6078255a2c8c2272f5d3bc107b0f"
+    },
     "ai-fit/scripts/audit_demo_cases.py": {
       "bytes": 6019,
       "sha256": "51ee57ea26a6a09b9c6895cddf7aee3ddfae22f96ceac5d04694d141925e3fb5"
+    },
+    "ai-fit/scripts/audit_inventory_sizing.py": {
+      "bytes": 5658,
+      "sha256": "f572d3efd53e3178b9c9ae8274b7783fb22663410dda0938e2653a57ee9a29f5"
     },
     "ai-fit/scripts/audit_module2_data.py": {
       "bytes": 2391,
       "sha256": "c28fae708a0d459acd716dab08571343c10854274b0e2d63ea8ce2d760317e5b"
     },
+    "ai-fit/scripts/audit_selected_cases.py": {
+      "bytes": 6189,
+      "sha256": "5d9a8acc3d5ebf781065939167e6aa475258b88e88b40710687220a0b5c09946"
+    },
     "ai-fit/scripts/audit_upper_tryon.py": {
       "bytes": 23079,
       "sha256": "ee6f7f6b25f9ce54cc19921aa29a7c02039181d38d97501fe13186a13d334bdc"
+    },
+    "ai-fit/scripts/build_demo_review.py": {
+      "bytes": 6290,
+      "sha256": "344fd6d7393d9e599224b0d836fd91de1eb88f5185a6a781e448b1bad5cf0345"
+    },
+    "ai-fit/scripts/build_evaluation_review.py": {
+      "bytes": 2253,
+      "sha256": "35e2408bd953333d1843bedf2d448658ab068e104adc324e9a2bd6af89be9331"
+    },
+    "ai-fit/scripts/build_final_demo_pack.py": {
+      "bytes": 16977,
+      "sha256": "c779ec35476fe69dfb090a3d55a104e2f3b6c8570524ab882cbd5f730a5a17c9"
+    },
+    "ai-fit/scripts/build_five_photo_review.py": {
+      "bytes": 1998,
+      "sha256": "6a4b2db10147e5e47c7a0febcf99cb354351c3ac56d9c5a572b99cef1ce903a7"
     },
     "ai-fit/scripts/build_model_evaluation_report.py": {
       "bytes": 15016,
@@ -588,6 +728,10 @@
       "bytes": 3150,
       "sha256": "84e525a4bfbea583d3561128e3bef700d333c13bfb6a509a93cc201e78e0649c"
     },
+    "ai-fit/scripts/configure_single_store.py": {
+      "bytes": 3435,
+      "sha256": "7c4e22bfdede2228b5658dbab41d8d45f88417e3f06dc2abd18bd36ad79de72b"
+    },
     "ai-fit/scripts/download_cuda_wheel.py": {
       "bytes": 2288,
       "sha256": "e3ecdb2ec5f5cd8c010e8cf5060aa22d9f6744701620e3ce0b5370ea27642140"
@@ -597,8 +741,8 @@
       "sha256": "2eea9417d5fd4a09647c196d2b9a61cbd18cc848b88ba9b70a188ef5a54a4f78"
     },
     "ai-fit/scripts/evaluation_preflight.py": {
-      "bytes": 2766,
-      "sha256": "eb22e0e27fb9c3ab27d921cfb0376f7de9243eb11fa8a481b7486e77f9b19c57"
+      "bytes": 2856,
+      "sha256": "1c9e2e03a3919970d6a8b244267f44133b892ceb26469267a5f09d1a187c7f10"
     },
     "ai-fit/scripts/extract_pakistan_charts.py": {
       "bytes": 4045,
@@ -609,24 +753,40 @@
       "sha256": "0955fcc4d2d57b7343b73bfeef35318a257be939e2f8c9a4f232882acafa9c83"
     },
     "ai-fit/scripts/full_ui_server.py": {
-      "bytes": 1061,
-      "sha256": "bf18c7a2fb73f0b8318a13040426d68fe4db1c75aa99b73c7114d1aa74d3c6ee"
+      "bytes": 1393,
+      "sha256": "acb0430633f39ce3c8430612357a83f8a30e903aaf24c85b665346026c46c1ba"
     },
     "ai-fit/scripts/module2_ui_server.py": {
       "bytes": 392,
       "sha256": "7f072799ad023b162b011bfa5be80029d176aa2d9b341dcb738acf94e015919d"
     },
     "ai-fit/scripts/package_module2.py": {
-      "bytes": 2462,
-      "sha256": "6a63647723e0aa105bcbf190c4c5beace3c8d6d0e3b926ad2d714ef4631f5eb6"
+      "bytes": 2537,
+      "sha256": "5816b50dcdeedd01772ea028d7b5db371c01a844e39c1125020ad79f184e57ef"
     },
     "ai-fit/scripts/prepare_vercel_frontend.py": {
-      "bytes": 5256,
-      "sha256": "a2849047016868b1bd5216f103ffccd82b91153cb3c4d6d6176797df959b3d2c"
+      "bytes": 5895,
+      "sha256": "f2740ad9f33889b153e3775030b668aa5d3a07ebd2a8528ca05e488d569b4f5a"
     },
     "ai-fit/scripts/progress_ui_server.py": {
       "bytes": 2938,
       "sha256": "bd7a963c58e30468db8176cfa06db28a7ffb9b4d42cb5b4da6efa9f7bb78d59f"
+    },
+    "ai-fit/scripts/public_catalog.py": {
+      "bytes": 4508,
+      "sha256": "fe5557d55a27e5f7e984a18ffca69a1722500b41470d3f147d55ca5ef729c173"
+    },
+    "ai-fit/scripts/recheck_model_routes.py": {
+      "bytes": 2051,
+      "sha256": "21c5bd08f0516dcfca904e2fb7c0e51f837c01a0d4328215847932dc787ead6b"
+    },
+    "ai-fit/scripts/refresh_five_photo_review.py": {
+      "bytes": 516,
+      "sha256": "3ea21b6876d758d9cbb5dbbfe74f77545bd4b159a32e678cb0d25a0c0c6ec340"
+    },
+    "ai-fit/scripts/requested_ui_server.py": {
+      "bytes": 3082,
+      "sha256": "c1fd52c5a0fd742d0e648113feb2656cdc588c93e86715bf057162449c21d5e8"
     },
     "ai-fit/scripts/resolve_wheel_urls.py": {
       "bytes": 1607,
@@ -641,12 +801,12 @@
       "sha256": "e25d8cc0aa59b7743aa3d5b02afa5bf17af0c63f886af6179e56550387029dab"
     },
     "ai-fit/scripts/run_live.py": {
-      "bytes": 3401,
-      "sha256": "0072e49f01aa82bdae2650416d12a5a2daa0fabd82a04fa8cbfd9204fb4d11c1"
+      "bytes": 3555,
+      "sha256": "eb45ce5731863bc1b7b083b2e71f91b3a8570996c6e7b9033842457d152def77"
     },
     "ai-fit/scripts/run_local.py": {
-      "bytes": 4288,
-      "sha256": "fd2581cad09f4a4cef48be4c9472124efb49cd633de6f92648f686649a0297f5"
+      "bytes": 5759,
+      "sha256": "6a9b68758883069079c4cb4e7f449ffcb5647600dff6062bfc811801ecc0e1d8"
     },
     "ai-fit/scripts/run_public_backend.py": {
       "bytes": 982,
@@ -660,13 +820,29 @@
       "bytes": 1191,
       "sha256": "75483db1e95fc1399e3ac9308e20af8301aab6bacd2338cfd2227acdd39f58dc"
     },
+    "ai-fit/scripts/test_audit_selected_cases.py": {
+      "bytes": 2561,
+      "sha256": "5ee2eefeae6f40d4ff574005e38c1d9a883bc5b19f5878d158445dba2216b4a4"
+    },
     "ai-fit/scripts/test_audit_upper_tryon.py": {
       "bytes": 8068,
       "sha256": "2e7fe588c1d46c4ae452a5c8637420b580a9340c7343c8e4be3990abe62b25d4"
     },
+    "ai-fit/scripts/test_evaluation_preflight.py": {
+      "bytes": 1141,
+      "sha256": "a941d9dd914d7f7c90028c2d89bd357a12e54bd032d86f533409a53056f0a8dd"
+    },
+    "ai-fit/scripts/test_live_entrypoints.py": {
+      "bytes": 2056,
+      "sha256": "2818e6bd011a1932a7451584dd375ea19bbf11e352c86d1ef1a8454bd80f4330"
+    },
     "ai-fit/scripts/test_prepare_vercel_frontend.py": {
       "bytes": 2770,
       "sha256": "e0d6ebc0060ae59fc72e8658385141d964960807f7b76e47b14f19b784048208"
+    },
+    "ai-fit/scripts/test_public_catalog.py": {
+      "bytes": 2875,
+      "sha256": "4140b6de7c0892154bc3b92a24ffaefb26051b7f6344bd8ad033e89137681a7b"
     },
     "ai-fit/scripts/test_startup_errors.py": {
       "bytes": 1292,
@@ -675,6 +851,14 @@
     "ai-fit/scripts/verify_module2.py": {
       "bytes": 1405,
       "sha256": "02497f5323d31810c1a32fc6c4fe16d08236d94a9be559021a62c3a6451b5969"
+    },
+    "ai-fit/scripts/verify_real_gpu_cancel.py": {
+      "bytes": 3544,
+      "sha256": "bccc78124c713fa0e521917d2e6a6f265301d5f374834fb8d517f645a2215cdf"
+    },
+    "ai-fit/sharing.py": {
+      "bytes": 1722,
+      "sha256": "98b8a4b097e7ef29fddbd8f7141e8069d4e0d3df69e5e79f5cd4ef83abc43b4d"
     },
     "ai-fit/sizing.py": {
       "bytes": 13842,
@@ -689,44 +873,60 @@
       "sha256": "14d1f19e8094920fc2c82065392ac664f6f938b6d19a19ad0e8b5df546d89dc2"
     },
     "ai-fit/static/app.js": {
-      "bytes": 69799,
-      "sha256": "64430269681e8a0cd4c2526a470a9235a0bb32b346e408d9aa596bad6505e81c"
+      "bytes": 83103,
+      "sha256": "4421c4c5d2533d25d6fb51b54bebb494ae5277a4f1dbc5d714ff8d19c8c128f7"
+    },
+    "ai-fit/static/assets/aifit-fitting-studio-hero.webp": {
+      "bytes": 149528,
+      "sha256": "fc29eb3cbeef7862095b063dd2b061bad57deace4358a9078c454e9b098a4a3d"
+    },
+    "ai-fit/static/assets/aifit-logo.svg": {
+      "bytes": 504,
+      "sha256": "fd91a49fd8f04d9f030386de4a332131c9c2f250265b156238874f0a28caefed"
     },
     "ai-fit/static/assets/warm-editorial-hero.webp": {
       "bytes": 98378,
       "sha256": "43f273e21b1f0954f4c6cc34870444074058271f99d39203fe49651f92df0206"
     },
+    "ai-fit/static/catalog-offline.js": {
+      "bytes": 2003,
+      "sha256": "6acc238261487666c7ed2a334edb5c2fe8384e55be699a7ebd569fbbe7a7449d"
+    },
     "ai-fit/static/fonts.css": {
       "bytes": 92,
       "sha256": "cb4e2eb9105bd494322c0ed23a2260f4e3144db92011b358190b5f86bec42ef2"
+    },
+    "ai-fit/static/size-insights.js": {
+      "bytes": 6848,
+      "sha256": "043de0b46ec6c981d6b5bd1f57cda97ef0dcb26a183c8a95f80f3f08e0984890"
     },
     "ai-fit/static/style.css": {
       "bytes": 21327,
       "sha256": "10f2613ef9b2755e86d174f1d10a2cc6e23d2bd83aaa8c98563b8cbea44ac961"
     },
     "ai-fit/static/tryon-progress.js": {
-      "bytes": 3647,
-      "sha256": "45154cd4d1186a19cc31998097ad7679b2098ba563be41279f6e98790c59b518"
+      "bytes": 3837,
+      "sha256": "76025449b872d9bac453ecfda39372fcb627d372a69d7f8905f3455a3b4f544e"
     },
     "ai-fit/static/warm-editorial.css": {
-      "bytes": 9124,
-      "sha256": "c16bedac694309588f246cf782547c3210db1c657503d5b683fba6ce512c832c"
+      "bytes": 10761,
+      "sha256": "22554b2cb0dbdb72a70790675c93e1d71178f6419bb94f3fbec3e1ecc01d1098"
     },
     "ai-fit/storage.py": {
-      "bytes": 5036,
-      "sha256": "3b605efe442f93a533a18a67a0bbea04da3e9b0954c03acea71266605bd7074e"
+      "bytes": 6216,
+      "sha256": "1633a291f1c83dfaac907ed6538e5e75db593dc3823c0cd6c5738b2548d55839"
     },
     "ai-fit/templates/index.html": {
-      "bytes": 665,
-      "sha256": "bb58846b23d640f81e6a903235f35fc58bc5ebb2d2bc7b0cbec63b0d5bf14aac"
+      "bytes": 775,
+      "sha256": "970a599de75e7abacdf1ec63327c0aa1fbff1c3213ef1368e8b653a8f7ea2bf3"
     },
     "ai-fit/test_analytics.py": {
       "bytes": 4053,
       "sha256": "f34b4820f8913eb581969ed4f781f45ebb8cf4b374a03c9a462972fc23f26e43"
     },
     "ai-fit/test_app.py": {
-      "bytes": 26167,
-      "sha256": "873ffce6bea813c8d65d312ab9e60f77dcedb1708cb2e76e3606da66f8ca4f43"
+      "bytes": 30808,
+      "sha256": "6d342f3086a68aa528fdcb302e0e4728d8d3f780085ac20eb1ee2e3c9f419135"
     },
     "ai-fit/test_catalog.cjs": {
       "bytes": 1892,
@@ -741,8 +941,8 @@
       "sha256": "0014dee51cea2418fb17e8743f8333033a6ff887fcb3e7f76b4d06f446669e8c"
     },
     "ai-fit/test_full_ui.cjs": {
-      "bytes": 9944,
-      "sha256": "67d6c4f081894b92a382048f8376d1bf67c68b491cb38ecbc27e89d1dea1b39a"
+      "bytes": 10115,
+      "sha256": "fa585afd7302b23761761a2b3346749a403399f0ee73972be833bb8b7c6529b4"
     },
     "ai-fit/test_generate.cjs": {
       "bytes": 1160,
@@ -752,9 +952,21 @@
       "bytes": 6176,
       "sha256": "6a43d6143cc7d1217db4699da7df1eb0406ceeb81a01e5680d24ce02ff629345"
     },
+    "ai-fit/test_kiosk_logout_race.cjs": {
+      "bytes": 2409,
+      "sha256": "6faac43b597ad818f347e5fc8c24ba4fb20dea833d6e34279c0ee4204e8998aa"
+    },
+    "ai-fit/test_mobile_qr.cjs": {
+      "bytes": 8103,
+      "sha256": "a0c407a2179b265d24d9d94cf66d7364d74f1e5cc63c824688bbdc78f7c530f8"
+    },
     "ai-fit/test_module2_ui.cjs": {
       "bytes": 4111,
       "sha256": "10ea3b130049dd85793a19f2b5ef225b355ec2d7bba22fb2dfd9fe19ba5eeb9c"
+    },
+    "ai-fit/test_outfit_sleeves.cjs": {
+      "bytes": 3413,
+      "sha256": "f7d2ca83badaeae65c3c3aeb079dbf6e7c14ea71895f6a1ca26cbd7065b646d5"
     },
     "ai-fit/test_progress_browser.cjs": {
       "bytes": 6783,
@@ -763,6 +975,14 @@
     "ai-fit/test_progress_ui.cjs": {
       "bytes": 973,
       "sha256": "21e72b2bc17051ba21fcea23a53d9ffd036609fafa567e14ede868b839eb4705"
+    },
+    "ai-fit/test_roles_and_control.py": {
+      "bytes": 8145,
+      "sha256": "bfdb9ef65d362c2fcdf5aa8f39b3aad960dc48d97a8d90fe997922d9c63acd8d"
+    },
+    "ai-fit/test_sharing.py": {
+      "bytes": 5427,
+      "sha256": "fd110e0e95b778c21f5f59b7625aa45fe1f1aa381433cf8117a19009fec212eb"
     },
     "ai-fit/test_size_advisor.cjs": {
       "bytes": 4019,

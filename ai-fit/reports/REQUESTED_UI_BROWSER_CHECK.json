@@ -1,0 +1,15 @@
+{
+  "status": "passed",
+  "gpu": "mocked isolated browser fixture",
+  "master_navigation": 5,
+  "customer_navigation": 2,
+  "single_store": true,
+  "audience_tabs": 3,
+  "category_tabs": 4,
+  "mismatch_disabled": true,
+  "unisex_allowed": true,
+  "stop_discards_result": true,
+  "four_looks_deleted_on_logout": true,
+  "inventory_retained": true,
+  "browser_errors": []
+}

@@ -1,0 +1,11 @@
+{
+  "change": "If the FASHN upper-garment surface check rejects an invented inner layer or changed front opening, retry with DeCo-VTON when available in auto mode.",
+  "gpu_tests_passed": 167,
+  "before": "Green shirt rejected after two FASHN candidates",
+  "after": "Same source and garment passed after DeCo retry",
+  "green_seconds": 100.5,
+  "puffer_deco_seconds": 40.5,
+  "scope": "Two selected real GPU cases. No claim of perfect results for all photos.",
+  "model_weights_changed": false,
+  "ngrok_token_affects_model_selection": false
+}
