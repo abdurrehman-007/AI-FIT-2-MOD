@@ -3,6 +3,7 @@
 .venv/
 .gpu-runtime/
 .runtime-deps/
+.metrics-deps/
 .download-deps/
 .external/
 .models/

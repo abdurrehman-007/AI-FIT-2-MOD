@@ -1,7 +1,7 @@
 {
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "title": "AI-FIT (2-MOD)",
-  "scope": "Current public source snapshot: Warm Editorial, roles, private look history/reuse, generation cancellation, sleeve checks and dual-model fallback, sizing, analytics, public offline catalog and fixed-domain deployment.",
+  "scope": "Current public source snapshot: Warm Editorial, roles, private look history/reuse, generation cancellation, sleeve checks and dual-model fallback, sizing, analytics, public offline catalog and fixed-domain deployment. Includes source for the paired image-metric pilot, evaluation materials and December project report.",
   "excluded": [
     "credentials and tokens",
     "private databases and personal photos",
@@ -73,8 +73,8 @@
       "sha256": "d42c1f399c2ac707d0f6b62dc7cfe1b6b9e6d8d6cf95115ed54b28421332816a"
     },
     "ai-fit/.gitignore": {
-      "bytes": 242,
-      "sha256": "1ce59071a239d295937b98d9cb015ccb3580aff8d07e66931d9ac53be87db125"
+      "bytes": 257,
+      "sha256": "991528bfe2b11331a5396ebaedd21ec75a7ee8c4683006b5bcc4b72741c11c0a"
     },
     "ai-fit/AI-FIT_Database_Schema.sql": {
       "bytes": 129,
@@ -1231,6 +1231,50 @@
     "train_size.py": {
       "bytes": 7973,
       "sha256": "89cdce2f343354ebd6f6c846d2065210c39f5e8ade2b8e8491988201515c8b59"
+    },
+    "ai-fit/scripts/build_industry_evaluation_guide.py": {
+      "bytes": 26255,
+      "sha256": "03525f526cd895f093406fd321dc6d25933652af59b33c700ad2a83c05400bf7"
+    },
+    "ai-fit/scripts/build_module1_pilot_report.py": {
+      "bytes": 8382,
+      "sha256": "9c96180865b6d1cf17fea857821988212ee8196065e27e32ab9330625ab4f22d"
+    },
+    "ai-fit/scripts/evaluate_module1_pilot.py": {
+      "bytes": 10968,
+      "sha256": "86c9b31f9972f324a405965c8e381780ba0bcadb75cf0fa7492ac9a7a1812908"
+    },
+    "ai-fit/scripts/finalize_industry_deck.mjs": {
+      "bytes": 20532,
+      "sha256": "f2e0fa1ac81b7bc4b0218a92b69c7cedc8d0f5baa38f1937632527f4c6b298c4"
+    },
+    "ai-fit/output/final-industry-presentation/build/build.mjs": {
+      "bytes": 1212,
+      "sha256": "e325029154e54dcfa6192481f8c21671636b6d6d17a9e11649e1173c6ffa0106"
+    },
+    "ai-fit/output/final-industry-presentation/build/validate.mjs": {
+      "bytes": 1625,
+      "sha256": "7d3b4d289574a7d2e399bb9937af2d85ddd6b1ade2c4b15447b79ad70f903648"
+    },
+    "ai-fit/output/fyp-report-dec09/build.py": {
+      "bytes": 19725,
+      "sha256": "e2be0a5f905d5f4fb0dfb7879108cf329a22f3c719a14a979b1c956ce09781b8"
+    },
+    "ai-fit/output/fyp-report-dec09/qa.py": {
+      "bytes": 478,
+      "sha256": "7dc3cbc741810b3a6129e18094512a8a307e2b1dcb8f0d0c207a9e3c62c7b1f6"
+    },
+    "ai-fit/output/rubric-preparation/build_easy_notes.py": {
+      "bytes": 9478,
+      "sha256": "c88eec9d3664b2b722134682e1421bf06b1c607acb9b7f4fb249eef7fb92143d"
+    },
+    "ai-fit/output/rubric-preparation/build_notes.py": {
+      "bytes": 22671,
+      "sha256": "044c5ce10c16e5c6d87b0590f70e538dbab35495acb8059c98faeec5dbc590c0"
+    },
+    "ai-fit/output/build_flow_slides.mjs": {
+      "bytes": 7517,
+      "sha256": "0b9ec50a0662836065ce987ac1adb6942ea8c4e2d79b4b4b88bdc4e2c6c444cd"
     }
   }
 }
